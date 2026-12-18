@@ -14,14 +14,15 @@ import (
 )
 
 type EndpointConfig struct {
-	URL                    string        `yaml:"url"`
-	Alias                  string        `yaml:"alias"`
-	HealthCheckCallbackURL string        `yaml:"healthcheck callback url"`
-	RefreshRate            time.Duration `yaml:"refresh rate"`
-	ExpectedStatus         []int         `yaml:"expected status"`
-	InsecureSkipVerify     bool          `yaml:"insecure skip verify"`
-	DNS                    *DNSConfig    `yaml:"dns"`
-	TCP                    *TCPConfig    `yaml:"tcp"`
+	URL                    string             `yaml:"url"`
+	Alias                  string             `yaml:"alias"`
+	HealthCheckCallbackURL string             `yaml:"healthcheck callback url"`
+	RefreshRate            time.Duration      `yaml:"refresh rate"`
+	ExpectedStatus         []int              `yaml:"expected status"`
+	InsecureSkipVerify     bool               `yaml:"insecure skip verify"`
+	DNS                    *DNSConfig         `yaml:"dns"`
+	TCP                    *TCPConfig         `yaml:"tcp"`
+	Certificate            *CertificateConfig `yaml:"certificate"`
 	retries                int
 	retryInterval          time.Duration
 }
@@ -102,6 +103,17 @@ func readConfig() (Config, error) {
 			}
 			if ep.InsecureSkipVerify {
 				return Config{}, fmt.Errorf("endpoint %s cannot use insecure skip verify with tcp", ep.URL)
+			}
+		}
+		if ep.Certificate != nil {
+			if ep.DNS != nil || ep.TCP != nil {
+				return Config{}, fmt.Errorf("endpoint %s cannot have certificate checks with dns or tcp checks", ep.URL)
+			}
+			if err := ep.Certificate.validate(ep.URL); err != nil {
+				return Config{}, fmt.Errorf("endpoint %s has invalid certificate config: %w", ep.URL, err)
+			}
+			if ep.InsecureSkipVerify {
+				return Config{}, fmt.Errorf("endpoint %s cannot use insecure skip verify with certificate", ep.URL)
 			}
 		}
 		if ep.HealthCheckCallbackURL != "" {

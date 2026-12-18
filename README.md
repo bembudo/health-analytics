@@ -1,9 +1,10 @@
 # Health-Analytics
 
-`health-analytics` is a small Go daemon that periodically checks endpoints and reports the result. It supports two kinds of checks:
+`health-analytics` is a small Go daemon that periodically checks endpoints and reports the result. It supports four kinds of checks:
 
 - **HTTP checks** request a URL and verify the status code.
 - **DNS checks** send a DNS query to a resolver and verify the response code (rcode).
+- **Certificate checks** read a TLS certificate and fail when it is close to expiry.
 - **TCP checks** open a TCP connection to a `host:port` and verify that the port accepts it.
 
 When a [healthchecks.io](https://healthchecks.io/) callback is configured, the daemon pings it after every check: the callback URL on success, and the same URL with `/fail` appended on failure. Your monitoring service then alerts you on explicit failures and when pings are past your configured grace period.
@@ -146,6 +147,29 @@ Add a `tcp:` block to check only that a TCP port accepts a connection. The check
 The `url` accepts a hostname or IP address with a port. IPv6 addresses go in brackets, for example `[2001:db8::1]:22`. A hostname is resolved first, so a DNS failure is reported as `dns`. A refused connection is reported as `connection refused`, and a connection that does not complete in time is reported as `timeout`. A `tcp:` block cannot be combined with `dns:`.
 
 A UDP DNS check does not prove that TCP port 53 works. Add a separate `tcp:` check on port 53 if you rely on TCP.
+
+### Certificate Options
+
+Add a `certificate:` block to check how many days remain before a TLS certificate expires. `url` is the domain or `host:port` to connect to. The port defaults to `443`. When this block is present, `expected status` is ignored.
+
+```yaml
+  - url: "jellyfin.universalserv.xyz"
+    alias: "Jellyfin cert"
+    refresh rate: "12h"
+    healthcheck callback url: "https://hc-ping.com/UUID"
+    certificate:
+      threshold days: 30
+      grace period days: 1
+```
+
+| Key | Required | Default | Description |
+| --- | --- | --- | --- |
+| `certificate.threshold days` | Yes | None | The minimum number of days a certificate should remain valid. Must be greater than zero. |
+| `certificate.grace period days` | No | `1` | Extra days added to the threshold before the check fails. Must not be negative. Set `0` to fail exactly at the threshold. |
+
+The check fails when the leaf certificate's remaining validity is less than `threshold days` plus `grace period days`. With the example above, it fails once fewer than 31 days remain. An expired certificate also fails. The check reads the certificate only. It does not verify the chain or the hostname, so a certificate that is valid but for a different name still passes. A `certificate:` block cannot be combined with `dns:` or `tcp:`, and `insecure skip verify` is not allowed with it.
+
+Each check logs the days remaining and the expiry date, for example `certificate has 45 days remaining (expires 2027-02-01)`. An expired certificate is logged as `expired <date>`.
 
 ## Choosing an Expected Rcode
 

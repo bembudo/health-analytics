@@ -74,6 +74,8 @@ func performCheck(ep EndpointConfig) {
 			healthy = checkDNS(ep, timestamp)
 		} else if ep.TCP != nil {
 			healthy = checkTCP(ep, timestamp)
+		} else if ep.Certificate != nil {
+			healthy = checkCertificate(ep, timestamp)
 		} else {
 			healthy = checkHTTP(newHTTPClient(ep.InsecureSkipVerify), ep, timestamp)
 		}
