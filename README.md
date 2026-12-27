@@ -116,6 +116,8 @@ export HEALTH_ANALYTICS_SECRET_KEY="paste-your-key-here"
 
 ## Web Dashboard
 
+![Health Analytics dashboard](docs/dashboard.jpg)
+
 The daemon serves a Grafana-style dashboard. It shows:
 
 - Totals for HTTP, DNS, Certificate, and TCP checks, with passed and failed counts.
