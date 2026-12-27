@@ -23,6 +23,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to open database: %v", err)
 	}
+	go runRetention()
 
 	lastModTime, lastSize, err := statConfig()
 	if err != nil {

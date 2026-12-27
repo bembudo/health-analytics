@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const settingsRepositoryURL = "https://github.com/bembudo/health-analytics"
@@ -20,6 +21,7 @@ type settingsPage struct {
 	Error         string
 	RepositoryURL string
 	Steps         []smtpStep
+	RetentionDays int
 }
 
 func smtpFromForm(r *http.Request, existing smtpSettings) (smtpSettings, error) {
@@ -49,6 +51,10 @@ func buildSettingsPage(acct account, section string) (settingsPage, error) {
 	if err != nil {
 		return settingsPage{}, err
 	}
+	retention, err := store.retentionDays()
+	if err != nil {
+		return settingsPage{}, err
+	}
 	return settingsPage{
 		Username:      acct.username,
 		Email:         acct.email,
@@ -56,6 +62,7 @@ func buildSettingsPage(acct account, section string) (settingsPage, error) {
 		SMTP:          smtp,
 		Section:       section,
 		RepositoryURL: settingsRepositoryURL,
+		RetentionDays: retention,
 	}, nil
 }
 
@@ -83,6 +90,8 @@ func handleSettingsForm(w http.ResponseWriter, r *http.Request, acct account) {
 		page.Notice = "Saved."
 	case "2fa":
 		page.Notice = "Two-factor sign-in updated."
+	case "retention":
+		page.Notice = "Data retention updated."
 	}
 	if section := r.URL.Query().Get("section"); section != "" {
 		page.Section = section
@@ -164,6 +173,23 @@ func handleSettingsAccountEmail(w http.ResponseWriter, r *http.Request, acct acc
 		return
 	}
 	http.Redirect(w, r, "/settings?section=2fa&saved=email", http.StatusSeeOther)
+}
+
+func handleSettingsRetention(w http.ResponseWriter, r *http.Request, acct account) {
+	days, err := strconv.Atoi(strings.TrimSpace(r.FormValue("days")))
+	if err != nil || days < minRetentionDays || days > maxRetentionDays {
+		renderSettingsError(w, acct, "retention", fmt.Sprintf("Enter a whole number of days from %d to %d.", minRetentionDays, maxRetentionDays), http.StatusBadRequest)
+		return
+	}
+	if err := store.saveSetting(retentionSettingKey, strconv.Itoa(days)); err != nil {
+		log.Printf("WARNING: Failed to save retention: %v", err)
+		http.Error(w, "failed to save retention", http.StatusInternalServerError)
+		return
+	}
+	if _, err := store.pruneHistory(time.Now()); err != nil {
+		log.Printf("WARNING: Failed to delete old check results: %v", err)
+	}
+	http.Redirect(w, r, "/settings?section=retention&saved=retention", http.StatusSeeOther)
 }
 
 func handleSettingsTwoFactor(w http.ResponseWriter, r *http.Request, acct account) {

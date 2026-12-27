@@ -129,11 +129,12 @@ Check results are stored in a SQLite database, so totals and history survive res
 
 ### Settings
 
-Select **Settings** in the dashboard header to open the settings page. It has three sections:
+Select **Settings** in the dashboard header to open the settings page. It has four sections:
 
 - **Account & password:** change your password. The same password rules apply as at first login.
 - **Email setup:** SMTP server, port, encryption (STARTTLS, SSL/TLS, or none), username, password, and the From address. **Test connection** runs each step (connect, TLS, login, sender) and shows which one fails and how long it took, without sending mail. **Send test email to my address** delivers a real message to your account address. The SMTP password is encrypted in the SQLite database and never shown again.
 - **Two-factor sign-in:** add an email address to your account, then turn on two-factor sign-in. Turning it on emails a six-digit code that you must enter to confirm. After that, each password sign-in emails a new code. Codes expire after 10 minutes, and the code is rejected after five wrong attempts.
+- **Data retention:** how many days of check history to keep. The default is 30. Older check results are deleted every hour and right after you save. Dashboard totals are kept in a separate running count, so they keep growing after old history is deleted.
 
 The settings page also links to the project on GitHub.
 

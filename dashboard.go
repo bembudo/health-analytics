@@ -118,6 +118,7 @@ func dashboardHandler() http.Handler {
 	mux.HandleFunc("POST /settings/email/test", requireSession(handleSettingsTestEmail))
 	mux.HandleFunc("POST /settings/email/test-connection", requireSession(handleSettingsTestConnection))
 	mux.HandleFunc("POST /settings/account-email", requireSession(handleSettingsAccountEmail))
+	mux.HandleFunc("POST /settings/retention", requireSession(handleSettingsRetention))
 	mux.HandleFunc("POST /settings/2fa", requireSession(handleSettingsTwoFactor))
 	mux.HandleFunc("GET /settings/2fa/confirm", requireSession(handleTwoFactorConfirmForm))
 	mux.HandleFunc("POST /settings/2fa/confirm", requireSession(handleTwoFactorConfirm))

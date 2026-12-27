@@ -21,6 +21,7 @@
     <a href="/settings?section=account" class="{{if eq .Section "account"}}active{{end}}">Account &amp; password</a>
     <a href="/settings?section=email" class="{{if eq .Section "email"}}active{{end}}">Email setup</a>
     <a href="/settings?section=2fa" class="{{if eq .Section "2fa"}}active{{end}}">Two-factor sign-in</a>
+    <a href="/settings?section=retention" class="{{if eq .Section "retention"}}active{{end}}">Data retention</a>
   </nav>
   <div class="settings-body">
     {{if .Notice}}<p class="notice ok-notice">{{.Notice}}</p>{{end}}
@@ -101,6 +102,19 @@
         <form method="post" action="/settings/2fa" class="narrow">
           <input type="hidden" name="enabled" value="{{if .TwoFactor}}0{{else}}1{{end}}">
           <button class="{{if .TwoFactor}}ghost wide{{else}}primary{{end}}" type="submit">{{if .TwoFactor}}Turn off two-factor sign-in{{else}}Turn on two-factor sign-in{{end}}</button>
+        </form>
+      </div>
+    </section>
+    {{end}}
+
+    {{if eq .Section "retention"}}
+    <section class="panel">
+      <div class="panel-title">Data retention</div>
+      <div class="card-body">
+        <p class="muted">Check history older than this many days is deleted. Dashboard totals are kept separately and keep counting.</p>
+        <form method="post" action="/settings/retention" class="narrow">
+          <label>Keep check history for (days)<input name="days" type="number" min="1" max="3650" step="1" value="{{.RetentionDays}}" required></label>
+          <button class="primary" type="submit">Save retention</button>
         </form>
       </div>
     </section>

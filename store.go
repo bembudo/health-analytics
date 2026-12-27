@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"os"
+	"strconv"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -21,6 +23,12 @@ CREATE TABLE IF NOT EXISTS check_results (
 	checked_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS check_results_endpoint ON check_results (kind, label, id);
+CREATE INDEX IF NOT EXISTS check_results_checked_at ON check_results (checked_at);
+CREATE TABLE IF NOT EXISTS check_totals (
+	kind TEXT PRIMARY KEY,
+	total INTEGER NOT NULL,
+	passed INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS users (
 	username TEXT PRIMARY KEY,
 	password_hash TEXT NOT NULL,
@@ -57,6 +65,15 @@ type dataStore struct {
 	db      *sql.DB
 	secrets *secretBox
 }
+
+const (
+	defaultRetentionDays   = 30
+	minRetentionDays       = 1
+	maxRetentionDays       = 3650
+	retentionSettingKey    = "retention_days"
+	totalsBackfilledKey    = "totals_backfilled"
+	retentionCheckInterval = time.Hour
+)
 
 var store *dataStore
 
@@ -103,6 +120,10 @@ func openDataStore(path string) (*dataStore, error) {
 		db.Close()
 		return nil, fmt.Errorf("failed to migrate database %s: %w", path, err)
 	}
+	if err := backfillTotals(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("failed to build check totals in %s: %w", path, err)
+	}
 	if err := os.Chmod(path, 0o600); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("failed to restrict database file %s: %w", path, err)
@@ -136,6 +157,31 @@ func migrateUsers(db *sql.DB) error {
 		}
 	}
 	return nil
+}
+
+func backfillTotals(db *sql.DB) error {
+	var done int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM settings WHERE key = ?`, totalsBackfilledKey).Scan(&done); err != nil {
+		return err
+	}
+	if done > 0 {
+		return nil
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM check_totals`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO check_totals (kind, total, passed) SELECT kind, COUNT(*), COALESCE(SUM(healthy), 0) FROM check_results GROUP BY kind`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO settings (key, value) VALUES (?, '1')`, totalsBackfilledKey); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (ds *dataStore) ensureDefaultAdmin() error {
@@ -172,15 +218,30 @@ func recordCheck(ep EndpointConfig, healthy bool, latency time.Duration, certExp
 	if !certExpiry.IsZero() {
 		expiry = sql.NullInt64{Int64: certExpiry.Unix(), Valid: true}
 	}
-	_, err := store.db.Exec(
+	kind := checkKind(ep)
+	passed := 0
+	if healthy {
+		passed = 1
+	}
+	tx, err := store.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(
 		`INSERT INTO check_results (kind, label, healthy, latency_ms, cert_expiry, checked_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		checkKind(ep), ep.label(), healthy, latency.Milliseconds(), expiry, time.Now().Unix(),
-	)
-	return err
+		kind, ep.label(), healthy, latency.Milliseconds(), expiry, time.Now().Unix(),
+	); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO check_totals (kind, total, passed) VALUES (?, 1, ?) ON CONFLICT(kind) DO UPDATE SET total = total + 1, passed = passed + excluded.passed`, kind, passed); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (ds *dataStore) checkTotals() (map[string]checkTotal, error) {
-	rows, err := ds.db.Query(`SELECT kind, COUNT(*), COALESCE(SUM(healthy), 0) FROM check_results GROUP BY kind`)
+	rows, err := ds.db.Query(`SELECT kind, total, passed FROM check_totals`)
 	if err != nil {
 		return nil, err
 	}
@@ -214,6 +275,48 @@ func (ds *dataStore) latestChecks() ([]checkRecord, error) {
 		records = append(records, record)
 	}
 	return records, rows.Err()
+}
+
+func (ds *dataStore) retentionDays() (int, error) {
+	value, found, err := ds.setting(retentionSettingKey)
+	if err != nil {
+		return 0, err
+	}
+	if !found {
+		return defaultRetentionDays, nil
+	}
+	days, err := strconv.Atoi(value)
+	if err != nil {
+		return 0, fmt.Errorf("stored retention %q is not a number: %w", value, err)
+	}
+	return days, nil
+}
+
+func (ds *dataStore) pruneHistory(now time.Time) (int64, error) {
+	days, err := ds.retentionDays()
+	if err != nil {
+		return 0, err
+	}
+	cutoff := now.AddDate(0, 0, -days).Unix()
+	result, err := ds.db.Exec(`DELETE FROM check_results WHERE checked_at < ?`, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+func runRetention() {
+	ticker := time.NewTicker(retentionCheckInterval)
+	defer ticker.Stop()
+	for {
+		deleted, err := store.pruneHistory(time.Now())
+		if err != nil {
+			log.Printf("WARNING: Failed to delete old check results: %v", err)
+		} else if deleted > 0 {
+			log.Printf("Deleted %d check results older than the retention period", deleted)
+		}
+		<-ticker.C
+	}
 }
 
 func (ds *dataStore) recentLatencies(kind, label string, limit int) ([]int64, error) {
