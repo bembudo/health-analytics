@@ -19,11 +19,18 @@ func main() {
 		log.Fatalf("Failed to load config: %v", err)
 	}
 
+	store, err = openDataStore(config.Database)
+	if err != nil {
+		log.Fatalf("Failed to open database: %v", err)
+	}
+
 	lastModTime, lastSize, err := statConfig()
 	if err != nil {
 		log.Fatalf("Failed to stat config: %v", err)
 	}
 
+	var dashboards dashboardRunner
+	dashboards.apply(config.Dashboard)
 	workers := reconcileWorkers(nil, config.Endpoints)
 
 	ticker := time.NewTicker(configPollInterval)
@@ -45,6 +52,7 @@ func main() {
 			log.Printf("WARNING: Invalid config change ignored, keeping current config: %v", err)
 			continue
 		}
+		dashboards.apply(newConfig.Dashboard)
 		workers = reconcileWorkers(workers, newConfig.Endpoints)
 		log.Printf("Reloaded %s (%d endpoints)", configPath, len(newConfig.Endpoints))
 	}

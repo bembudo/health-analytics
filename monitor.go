@@ -61,6 +61,8 @@ func performCheck(ep EndpointConfig) {
 	client := newHTTPClient(false)
 
 	var healthy bool
+	var latency time.Duration
+	var certExpiry time.Time
 	var timestamp string
 	for attempt := 0; attempt <= ep.retries; attempt++ {
 		if attempt > 0 {
@@ -70,18 +72,23 @@ func performCheck(ep EndpointConfig) {
 		if attempt > 0 {
 			fmt.Printf("[%s]   -> Retry %d of %d\n", timestamp, attempt, ep.retries)
 		}
+		start := time.Now()
 		if ep.DNS != nil {
 			healthy = checkDNS(ep, timestamp)
 		} else if ep.TCP != nil {
 			healthy = checkTCP(ep, timestamp)
 		} else if ep.Certificate != nil {
-			healthy = checkCertificate(ep, timestamp)
+			healthy, certExpiry = checkCertificate(ep, timestamp)
 		} else {
 			healthy = checkHTTP(newHTTPClient(ep.InsecureSkipVerify), ep, timestamp)
 		}
+		latency = time.Since(start)
 		if healthy {
 			break
 		}
+	}
+	if err := recordCheck(ep, healthy, latency, certExpiry); err != nil {
+		fmt.Printf("[%s]   -> WARNING: Failed to save check result for %s: %v\n", timestamp, ep.label(), err)
 	}
 
 	if ep.HealthCheckCallbackURL == "" {

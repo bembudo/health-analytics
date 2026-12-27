@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enter code · Health Analytics</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+{{template "style"}}
+</head>
+<body class="login-body">
+<section class="panel login-card">
+  <div class="brand"><img class="brand-mark" src="/static/favicon.svg" alt="">Health Analytics</div>
+  <div class="card-body">
+    <p class="muted">We emailed a six-digit code to your address. It expires in 10 minutes.</p>
+    {{if .Error}}<p class="alert">{{.Error}}</p>{{end}}
+    <form method="post" action="/verify">
+      <label>Code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></label>
+      <button class="primary" type="submit">Verify</button>
+    </form>
+    <p><a href="/login">Start over</a></p>
+  </div>
+</section>
+</body>
+</html>

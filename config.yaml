@@ -1,3 +1,16 @@
+# SQLite file that stores check history and user accounts.
+# Relative paths are resolved from the directory the daemon runs in.
+# Encrypted secrets (the SMTP password) need the HEALTH_ANALYTICS_SECRET_KEY environment variable.
+# The daemon will not start without it. Generate one with: openssl rand -base64 32
+database: "health-analytics.db"
+
+# Web dashboard. Default login is admin / admin; you are asked to set a new password on first login.
+dashboard:
+  # TCP port the dashboard listens on (1-65535).
+  port: 8080
+  # How often the page refreshes. Minimum 5s, and must be a multiple of 5s.
+  refresh rate: "10s"
+
 retries: 1
 retry interval: "5s"
 endpoints:

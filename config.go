@@ -41,9 +41,23 @@ func (ep EndpointConfig) acceptsStatus(code int) bool {
 	return slices.Contains(ep.ExpectedStatus, code)
 }
 
+type DashboardConfig struct {
+	Port        int           `yaml:"port"`
+	RefreshRate time.Duration `yaml:"refresh rate"`
+}
+
+const (
+	defaultDatabasePath         = "health-analytics.db"
+	defaultDashboardPort        = 8080
+	defaultDashboardRefreshRate = 10 * time.Second
+	minDashboardRefreshRate     = 5 * time.Second
+)
+
 type Config struct {
 	Retries       int              `yaml:"retries"`
 	RetryInterval time.Duration    `yaml:"retry interval"`
+	Database      string           `yaml:"database"`
+	Dashboard     DashboardConfig  `yaml:"dashboard"`
 	Endpoints     []EndpointConfig `yaml:"endpoints"`
 }
 
@@ -77,6 +91,21 @@ func readConfig() (Config, error) {
 	}
 	if config.RetryInterval == 0 {
 		config.RetryInterval = defaultRetryInterval
+	}
+	if config.Database == "" {
+		config.Database = defaultDatabasePath
+	}
+	if config.Dashboard.Port == 0 {
+		config.Dashboard.Port = defaultDashboardPort
+	}
+	if config.Dashboard.Port < 1 || config.Dashboard.Port > 65535 {
+		return Config{}, fmt.Errorf("dashboard port must be between 1 and 65535, got %d", config.Dashboard.Port)
+	}
+	if config.Dashboard.RefreshRate == 0 {
+		config.Dashboard.RefreshRate = defaultDashboardRefreshRate
+	}
+	if config.Dashboard.RefreshRate < minDashboardRefreshRate || config.Dashboard.RefreshRate%minDashboardRefreshRate != 0 {
+		return Config{}, fmt.Errorf("dashboard refresh rate must be a multiple of %v and at least %v, got %v", minDashboardRefreshRate, minDashboardRefreshRate, config.Dashboard.RefreshRate)
 	}
 
 	for i, ep := range config.Endpoints {

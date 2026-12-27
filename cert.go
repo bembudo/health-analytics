@@ -44,12 +44,12 @@ func (cc CertificateConfig) validate(address string) error {
 	return nil
 }
 
-func checkCertificate(ep EndpointConfig, timestamp string) bool {
+func checkCertificate(ep EndpointConfig, timestamp string) (bool, time.Time) {
 	start := time.Now()
 	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: attemptTimeout}, "tcp", dnsServerAddress(ep.URL, "443"), &tls.Config{InsecureSkipVerify: true})
 	if err != nil {
 		fmt.Printf("[%s] ERROR: Failed to read certificate from %s (%s): %v\n", timestamp, ep.label(), classifyNetError(err), err)
-		return false
+		return false, time.Time{}
 	}
 	defer conn.Close()
 
@@ -64,8 +64,8 @@ func checkCertificate(ep EndpointConfig, timestamp string) bool {
 	limit := time.Duration(cc.ThresholdDays+cc.gracePeriod()) * 24 * time.Hour
 	if remaining < limit {
 		fmt.Printf("[%s] FAILURE: %s certificate has %s, below %d days threshold plus %d days grace period\n", timestamp, ep.label(), status, cc.ThresholdDays, cc.gracePeriod())
-		return false
+		return false, leaf.NotAfter
 	}
 	fmt.Printf("[%s] SUCCESS: %s certificate has %s (%dms)\n", timestamp, ep.label(), status, time.Since(start).Milliseconds())
-	return true
+	return true, leaf.NotAfter
 }

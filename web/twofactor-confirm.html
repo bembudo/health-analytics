@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confirm two-factor · Health Analytics</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+{{template "style"}}
+</head>
+<body class="login-body">
+<section class="panel login-card">
+  <div class="brand"><img class="brand-mark" src="/static/favicon.svg" alt="">Turn on two-factor</div>
+  <div class="card-body">
+    <p class="muted">Enter the six-digit code we just emailed to {{.Email}} to confirm.</p>
+    {{if .Error}}<p class="alert">{{.Error}}</p>{{end}}
+    <form method="post" action="/settings/2fa/confirm">
+      <label>Code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></label>
+      <button class="primary" type="submit">Confirm and turn on</button>
+    </form>
+    <p><a href="/settings?section=2fa">Cancel</a></p>
+  </div>
+</section>
+</body>
+</html>

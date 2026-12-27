@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health Analytics</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+{{template "style"}}
+</head>
+<body data-refresh-seconds="{{.RefreshSeconds}}">
+<header class="topbar">
+  <div class="brand"><img class="brand-mark" src="/static/favicon.svg" alt="">Health Analytics</div>
+  <div class="topbar-actions">
+    <span class="pill">Refresh every {{.RefreshSeconds}}s</span>
+    <a class="button-link" href="/settings">Settings</a>
+    <span>{{.Username}}</span>
+    <form method="post" action="/logout"><button class="ghost" type="submit">Sign out</button></form>
+  </div>
+</header>
+<main class="content">
+  <section class="stats">
+    <button class="panel stat http" type="button" data-kind="HTTP" aria-pressed="false">
+      <div class="stat-title">HTTP checks</div>
+      <div class="stat-value" data-field="total">0</div>
+      <div class="stat-detail"><span class="ok" data-field="passed">0 passed</span> · <span class="bad" data-field="failed">0 failed</span></div>
+    </button>
+    <button class="panel stat dns" type="button" data-kind="DNS" aria-pressed="false">
+      <div class="stat-title">DNS checks</div>
+      <div class="stat-value" data-field="total">0</div>
+      <div class="stat-detail"><span class="ok" data-field="passed">0 passed</span> · <span class="bad" data-field="failed">0 failed</span></div>
+    </button>
+    <button class="panel stat certificate" type="button" data-kind="Certificate" aria-pressed="false">
+      <div class="stat-title">Certificate checks</div>
+      <div class="stat-value" data-field="total">0</div>
+      <div class="stat-detail"><span class="ok" data-field="passed">0 passed</span> · <span class="bad" data-field="failed">0 failed</span></div>
+    </button>
+    <button class="panel stat tcp" type="button" data-kind="TCP" aria-pressed="false">
+      <div class="stat-title">TCP checks</div>
+      <div class="stat-value" data-field="total">0</div>
+      <div class="stat-detail"><span class="ok" data-field="passed">0 passed</span> · <span class="bad" data-field="failed">0 failed</span></div>
+    </button>
+  </section>
+  <section class="panel table-panel">
+    <div class="panel-title">Endpoints</div>
+    <table>
+      <thead>
+        <tr><th>Type</th><th>Endpoint</th><th>Status</th><th>Ping</th><th>Trend</th><th>Days remaining</th><th>Expires</th><th>Last checked</th></tr>
+        <tr>
+          <th class="filter-cell"><select id="type-filter" class="filter" aria-label="Filter by type">
+            <option value="all">All types</option>
+            <option value="HTTP">HTTP</option>
+            <option value="DNS">DNS</option>
+            <option value="Certificate">Certificate</option>
+            <option value="TCP">TCP</option>
+          </select></th>
+          <th class="filter-cell"></th>
+          <th class="filter-cell"><select id="status-filter" class="filter" aria-label="Filter by status">
+            <option value="all">All statuses</option>
+            <option value="up">UP</option>
+            <option value="down">DOWN</option>
+          </select></th>
+          <th class="filter-cell"></th>
+          <th class="filter-cell"></th>
+          <th class="filter-cell"></th>
+          <th class="filter-cell"></th>
+          <th class="filter-cell"><select id="seen-filter" class="filter" aria-label="Filter by last checked">
+            <option value="any">Any time</option>
+            <option value="300">Last 5 minutes</option>
+            <option value="3600">Last hour</option>
+            <option value="86400">Last 24 hours</option>
+            <option value="older">Older than 24 hours</option>
+          </select></th>
+        </tr>
+      </thead>
+      <tbody id="endpoint-rows"></tbody>
+    </table>
+  </section>
+  <p class="footer muted"><span id="updated">Loading…</span> · <button id="clear-filters" class="link" type="button" hidden>Clear filters</button></p>
+</main>
+<script src="/static/dashboard.js" defer></script>
+</body>
+</html>

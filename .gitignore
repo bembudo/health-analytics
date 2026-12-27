@@ -2,3 +2,6 @@ config.yaml
 \#*#
 .\#*
 health-analytics-daemon
+
+health-analytics.db
+health-analytics.db-*

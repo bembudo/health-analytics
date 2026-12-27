@@ -50,6 +50,114 @@ The daemon checks `config.yaml` every 5 seconds. When the file changes, it reloa
 
 Results are printed to stdout with a timestamp, for example `SUCCESS`, `FAILURE`, `ERROR`, or `WARNING`.
 
+## Secret Key
+
+Secrets stored in the database, currently the SMTP password, are encrypted with AES-256-GCM. The key comes from the `HEALTH_ANALYTICS_SECRET_KEY` environment variable. It must be 32 random bytes encoded in base64. The daemon refuses to start without it, and the key is never written to `config.yaml` or the database.
+
+### Generate a Key
+
+Run this once and save the output:
+
+```bash
+openssl rand -base64 32
+```
+
+The result is 44 characters ending in `=`. Use the generated value, not a key you type yourself.
+
+### Place the Key on systemd
+
+Store the key in a root-only environment file. Keeping it out of the unit file means `systemctl show` doesn't display it.
+
+1. Create the file with root-only permissions, then add the key:
+
+   ```bash
+   sudo install -m 600 -o root -g root /dev/null /etc/health-analytics.env
+   sudo nano /etc/health-analytics.env
+   ```
+
+   Add one line, replacing the placeholder with your key:
+
+   ```
+   HEALTH_ANALYTICS_SECRET_KEY=paste-your-key-here
+   ```
+
+2. Point the service at the file with a drop-in, then restart:
+
+   ```bash
+   sudo mkdir -p /etc/systemd/system/health-analytics.service.d
+   printf '[Service]\nEnvironmentFile=/etc/health-analytics.env\n' | sudo tee /etc/systemd/system/health-analytics.service.d/override.conf
+   sudo systemctl daemon-reload
+   sudo systemctl restart health-analytics
+   ```
+
+3. Confirm the daemon started:
+
+   ```bash
+   sudo systemctl status health-analytics
+   sudo journalctl -u health-analytics -n 20 --no-pager
+   ```
+
+   A missing key shows `HEALTH_ANALYTICS_SECRET_KEY is not set`. A healthy start shows `Dashboard listening on http://localhost:8080`.
+
+### Run Without systemd
+
+Export the key in the same shell before starting the daemon:
+
+```bash
+export HEALTH_ANALYTICS_SECRET_KEY="paste-your-key-here"
+./health-analytics-daemon
+```
+
+### Key Rules
+
+- Keep a copy in a password manager. If the key is lost or changed, the saved SMTP password cannot be decrypted. Re-enter it under Settings, then Email setup.
+- Turning on two-factor sign-in does not create a key. The key must already be in place, or the daemon will not start.
+- Changing the key has the same effect as losing it.
+
+## Web Dashboard
+
+The daemon serves a Grafana-style dashboard. It shows:
+
+- Totals for HTTP, DNS, Certificate, and TCP checks, with passed and failed counts.
+- One row per endpoint with its status, ping time in milliseconds (HTTP, DNS, and TCP), a latency trend, days remaining and expiry date (certificate checks), and last check time.
+
+Click a totals card to show only that check type, or click it again to clear. The endpoint table also has filters for type, status, and last checked. The page updates in place on each refresh, without reloading.
+
+Check results are stored in a SQLite database, so totals and history survive restarts.
+
+### Settings
+
+Select **Settings** in the dashboard header to open the settings page. It has three sections:
+
+- **Account & password:** change your password. The same password rules apply as at first login.
+- **Email setup:** SMTP server, port, encryption (STARTTLS, SSL/TLS, or none), username, password, and the From address. **Test connection** runs each step (connect, TLS, login, sender) and shows which one fails and how long it took, without sending mail. **Send test email to my address** delivers a real message to your account address. The SMTP password is encrypted in the SQLite database and never shown again.
+- **Two-factor sign-in:** add an email address to your account, then turn on two-factor sign-in. Turning it on emails a six-digit code that you must enter to confirm. After that, each password sign-in emails a new code. Codes expire after 10 minutes, and the code is rejected after five wrong attempts.
+
+The settings page also links to the project on GitHub.
+
+### Login
+
+The dashboard requires a login. The first time you open it, sign in with username `admin` and password `admin`. You must then choose a new password, which must be at least 8 characters. Sessions last 24 hours.
+
+### Dashboard Options
+
+These keys sit at the top level of `config.yaml`.
+
+| Key | Required | Default | Description |
+| --- | --- | --- | --- |
+| `database` | No | `health-analytics.db` | Path to the SQLite database file that stores check results and user accounts. |
+| `dashboard.port` | No | `8080` | TCP port the dashboard listens on. Must be between 1 and 65535. |
+| `dashboard.refresh rate` | No | `10s` | How often the page refreshes. Must be at least `5s` and a multiple of `5s`. |
+
+```yaml
+database: "health-analytics.db"
+dashboard:
+  port: 8080
+  refresh rate: "10s"
+```
+
+Changes to `dashboard` settings take effect within 5 seconds, like other config changes. Changing `port` moves the dashboard to the new port.
+
 ## Configuration Reference
 
 The config file has the top-level key `endpoints`, which is a list of checks. It can also set global options such as `retries` that apply to every endpoint.

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · Health Analytics</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+{{template "style"}}
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><a class="brand-link" href="/"><img class="brand-mark" src="/static/favicon.svg" alt="">Health Analytics</a></div>
+  <div class="topbar-actions">
+    <a href="/">Dashboard</a>
+    <span>{{.Username}}</span>
+    <form method="post" action="/logout"><button class="ghost" type="submit">Sign out</button></form>
+  </div>
+</header>
+<main class="content settings">
+  <nav class="panel settings-nav" aria-label="Settings sections">
+    <a href="/settings?section=account" class="{{if eq .Section "account"}}active{{end}}">Account &amp; password</a>
+    <a href="/settings?section=email" class="{{if eq .Section "email"}}active{{end}}">Email setup</a>
+    <a href="/settings?section=2fa" class="{{if eq .Section "2fa"}}active{{end}}">Two-factor sign-in</a>
+  </nav>
+  <div class="settings-body">
+    {{if .Notice}}<p class="notice ok-notice">{{.Notice}}</p>{{end}}
+    {{if .Error}}<p class="alert">{{.Error}}</p>{{end}}
+
+    {{if eq .Section "account"}}
+    <section class="panel">
+      <div class="panel-title">Change password</div>
+      <div class="card-body">
+        <form method="post" action="/settings/password" class="narrow">
+          <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+          <label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="8" required></label>
+          <label>Confirm new password<input type="password" name="confirm_password" autocomplete="new-password" minlength="8" required></label>
+          <button class="primary" type="submit">Update password</button>
+        </form>
+      </div>
+    </section>
+    {{end}}
+
+    {{if eq .Section "email"}}
+    <section class="panel">
+      <div class="panel-title">Email server (SMTP)</div>
+      <div class="card-body">
+        <p class="muted">Used to send sign-in codes. The password is stored in the database and never shown again.</p>
+        <form method="post" action="/settings/email" class="narrow">
+          <label>Host<input name="host" value="{{.SMTP.Host}}" placeholder="smtp.example.com" required></label>
+          <label>Port<input name="port" type="number" min="1" max="65535" value="{{if .SMTP.Port}}{{.SMTP.Port}}{{else}}587{{end}}" required></label>
+          <label>Encryption
+            <select name="tls_mode">
+              <option value="starttls" {{if or (eq .SMTP.TLSMode "starttls") (eq .SMTP.TLSMode "")}}selected{{end}}>STARTTLS (587)</option>
+              <option value="tls" {{if eq .SMTP.TLSMode "tls"}}selected{{end}}>SSL/TLS (465)</option>
+              <option value="none" {{if eq .SMTP.TLSMode "none"}}selected{{end}}>None (not recommended)</option>
+            </select>
+          </label>
+          <label>Username<input name="username" value="{{.SMTP.Username}}" autocomplete="off"></label>
+          <label>Password<input name="password" type="password" autocomplete="new-password" placeholder="{{if .SMTP.Password}}Saved — leave blank to keep{{end}}"></label>
+          <label>From address<input name="from" type="email" value="{{.SMTP.From}}" placeholder="alerts@example.com" required></label>
+          <button class="primary" type="submit">Save email settings</button>
+        </form>
+        <p class="muted">Test connection checks the server, login, and sender step by step without sending mail. Send test email delivers a message to your account address.</p>
+        <div class="test-actions">
+          <form method="post" action="/settings/email/test-connection">
+            <button class="ghost wide" type="submit">Test connection</button>
+          </form>
+          <form method="post" action="/settings/email/test">
+            <button class="ghost wide" type="submit">Send test email to my address</button>
+          </form>
+        </div>
+        {{if .Steps}}
+        <table class="steps">
+          <thead><tr><th>Step</th><th>Result</th><th>Time</th></tr></thead>
+          <tbody>
+          {{range .Steps}}
+          <tr><td>{{.Name}}</td><td>{{if .Err}}<span class="bad">Failed: {{.Err}}</span>{{else}}<span class="ok">OK</span>{{end}}</td><td class="muted">{{.Ms}} ms</td></tr>
+          {{end}}
+          </tbody>
+        </table>
+        {{end}}
+      </div>
+    </section>
+    {{end}}
+
+    {{if eq .Section "2fa"}}
+    <section class="panel">
+      <div class="panel-title">Your email address</div>
+      <div class="card-body">
+        <form method="post" action="/settings/account-email" class="narrow">
+          <label>Email<input name="email" type="email" value="{{.Email}}" placeholder="you@example.com"></label>
+          <button class="primary" type="submit">Save email</button>
+        </form>
+      </div>
+    </section>
+    <section class="panel" style="margin-top: 16px">
+      <div class="panel-title">Two-factor sign-in by email</div>
+      <div class="card-body">
+        <p class="muted">When on, signing in asks for a six-digit code sent to your email address. Codes expire after 10 minutes.</p>
+        <p>Status: <span class="status {{if .TwoFactor}}up{{else}}down{{end}}">{{if .TwoFactor}}ON{{else}}OFF{{end}}</span></p>
+        <form method="post" action="/settings/2fa" class="narrow">
+          <input type="hidden" name="enabled" value="{{if .TwoFactor}}0{{else}}1{{end}}">
+          <button class="{{if .TwoFactor}}ghost wide{{else}}primary{{end}}" type="submit">{{if .TwoFactor}}Turn off two-factor sign-in{{else}}Turn on two-factor sign-in{{end}}</button>
+        </form>
+      </div>
+    </section>
+    {{end}}
+  </div>
+</main>
+<footer class="page-footer">
+  <a href="{{.RepositoryURL}}" target="_blank" rel="noopener noreferrer">GitHub: bembudo/health-analytics</a>
+</footer>
+</body>
+</html>
