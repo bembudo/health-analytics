@@ -164,11 +164,15 @@ Changes to `dashboard` settings take effect within 5 seconds, like other config 
 
 ## Reports
 
+![Health Analytics reports page](docs/health-analytics-reports.jpg)
+
 Open **Reports** in the dashboard header. The Reports page has three parts:
 
 - **Generate report:** counts total, passed, and failed checks for HTTP, DNS, Certificate, and TCP checks over the last week, month, quarter, or year. The report is saved, emailed to your account address, and can be reviewed later from the saved list.
 - **Trend analysis (AI):** see below.
 - **Saved reports:** every saved report and trend analysis, with its email status.
+
+![Checks by type in a saved report](docs/Health-analytics-reports-statistic.png)
 
 A period cannot be longer than your data retention (Settings, Data retention, default 30 days). Longer periods are disabled in the menu. Saved reports are deleted after the report retention period (Settings, Data retention, default 365 days).
 
@@ -177,14 +181,19 @@ A period cannot be longer than your data retention (Settings, Data retention, de
 Trend analysis sends latency statistics to an AI model through [OpenRouter](https://openrouter.ai) and saves the written analysis as a report.
 
 1. Create an API key at [openrouter.ai/keys](https://openrouter.ai/keys).
-2. Choose a model ID from [openrouter.ai/models](https://openrouter.ai/models), for example `vendor/model-name`.
-3. Open **Settings**, then **AI analysis**. Paste the key and the model ID, then select **Save AI analysis settings**.
+2. Choose a model ID from [openrouter.ai/models](https://openrouter.ai/models). The default is `deepseek/deepseek-v4.1-flash-1017`, which is pre-filled. Change it if you prefer another model.
+3. Open **Settings**, then **AI analysis**. Paste the key, check the model ID, then select **Save AI analysis settings**.
 4. Select **Test OpenRouter connection**. It sends a short test message and reports whether the key and model work.
-5. Open **Reports**, choose a period, and select **Run trend analysis and email it**.
+5. Open **Reports**, choose a period, and select **Run trend analysis**. The analysis is saved and not emailed.
+6. To email it, open the saved analysis under **Saved trend analyses** and select **Email this analysis to my address**. You can email the same analysis more than once. Only the latest email status is kept.
+
+![Latency statistics by endpoint in a trend analysis](docs/Health-analytics-trend-analysis-statistic-view.jpg)
+
+![AI review in a trend analysis](docs/Health-analytics-trend-analysis-AI-Review.jpg)
 
 The key is encrypted with `HEALTH_ANALYTICS_SECRET_KEY` before it is stored, the same as the SMTP password, and it is never shown again. Enter it once in Settings. It is not read from `config.yaml`.
 
-Before anything leaves the machine, the daemon summarizes each HTTP, DNS, and TCP endpoint over the period. The summary covers the number of checks and failures, min, median, p95, max, and mean latency, and the change between the first and second half of the period. Raw check rows are not sent. Certificate checks are not included. Your check targets and latency figures do leave the machine for the chosen model, so pick a model you trust with that data.
+Before anything leaves the machine, the daemon summarizes each HTTP, DNS, and TCP endpoint over the period. The summary covers the number of checks and failures, min, median, p95, max, and mean latency, and the change between the first and second half of the recorded checks in the period. Raw check rows are not sent. Certificate checks are not included. Your check targets and latency figures do leave the machine for the chosen model, so pick a model you trust with that data.
 
 ## Configuration Reference
 

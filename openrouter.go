@@ -14,6 +14,7 @@ import (
 const (
 	settingOpenRouterKey      = "openrouter_api_key"
 	settingOpenRouterModel    = "openrouter_model"
+	defaultOpenRouterModel    = "deepseek/deepseek-v4.1-flash-1017"
 	openRouterKeyContext      = "openrouter.api_key"
 	openRouterTestTimeout     = 30 * time.Second
 	openRouterAnalysisTimeout = 3 * time.Minute
@@ -70,8 +71,14 @@ func (ds *dataStore) openRouterKey() (string, bool, error) {
 }
 
 func (ds *dataStore) openRouterModel() (string, error) {
-	model, _, err := ds.setting(settingOpenRouterModel)
-	return strings.TrimSpace(model), err
+	model, found, err := ds.setting(settingOpenRouterModel)
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		return defaultOpenRouterModel, nil
+	}
+	return strings.TrimSpace(model), nil
 }
 
 func loadOpenRouterConfig() (string, string, error) {

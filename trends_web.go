@@ -38,6 +38,25 @@ func handleTrendGenerate(w http.ResponseWriter, r *http.Request, acct account) {
 		renderReportsPage(w, acct, "Trend analysis failed. "+err.Error(), http.StatusBadGateway)
 		return
 	}
+	http.Redirect(w, r, fmt.Sprintf("/reports/trends/%d", rep.ID), http.StatusSeeOther)
+}
+
+func handleTrendEmail(w http.ResponseWriter, r *http.Request, acct account) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	rep, found, err := store.loadTrend(id)
+	if err != nil {
+		log.Printf("WARNING: Failed to load trend analysis %d: %v", id, err)
+		http.Error(w, "failed to load trend analysis", http.StatusInternalServerError)
+		return
+	}
+	if !found {
+		http.NotFound(w, r)
+		return
+	}
 	rep.EmailStatus = emailTrend(acct, rep)
 	if err := store.setTrendEmailStatus(rep.ID, rep.EmailStatus); err != nil {
 		log.Printf("WARNING: Failed to save trend email status: %v", err)

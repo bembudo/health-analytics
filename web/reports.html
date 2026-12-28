@@ -37,7 +37,7 @@
   <section class="panel">
     <div class="panel-title">Trend analysis (AI)</div>
     <div class="card-body">
-      <p class="muted">Analyses ping latency for HTTP, DNS, and TCP checks over the chosen period with your OpenRouter model. Only per-endpoint statistics are sent. Periods longer than your data retention ({{.RetentionDays}} days) are unavailable.</p>
+      <p class="muted">Analyses ping latency for HTTP, DNS, and TCP checks over the chosen period with your OpenRouter model. Only per-endpoint statistics are sent. Running an analysis does not email it. Open the saved analysis and select Email to send it. Periods longer than your data retention ({{.RetentionDays}} days) are unavailable.</p>
       {{if .AIConfigured}}
       <form method="post" action="/reports/trends" class="narrow">
         <label>Period
@@ -45,7 +45,7 @@
             {{range .Options}}<option value="{{.Key}}" {{if .Disabled}}disabled{{end}}>{{.Label}}{{if .Disabled}} (exceeds retention){{end}}</option>{{end}}
           </select>
         </label>
-        <button class="primary" type="submit">Run trend analysis and email it</button>
+        <button class="primary" type="submit">Run trend analysis</button>
       </form>
       {{else}}
       <p class="muted">Add your OpenRouter API key and model under <a href="/settings?section=ai">Settings, AI analysis</a> to enable this.</p>
@@ -65,7 +65,7 @@
           <td>{{.Label}}</td>
           <td class="muted">{{.Covers}}</td>
           <td class="muted">{{.Model}}</td>
-          <td class="muted">{{.EmailStatus}}</td>
+          <td class="muted">{{if .EmailStatus}}{{.EmailStatus}}{{else}}Not emailed{{end}}</td>
           <td><a href="/reports/trends/{{.ID}}">View</a></td>
         </tr>
       {{end}}

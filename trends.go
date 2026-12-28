@@ -121,7 +121,17 @@ func trendDirection(changePct float64) string {
 }
 
 func (ds *dataStore) latencyStatsFor(start, end time.Time) ([]latencyStats, error) {
-	midpoint := start.Add(end.Sub(start) / 2).Unix()
+	var first, last sql.NullInt64
+	if err := ds.db.QueryRow(
+		`SELECT MIN(checked_at), MAX(checked_at) FROM check_results WHERE kind IN ('HTTP', 'DNS', 'TCP') AND checked_at >= ? AND checked_at <= ?`,
+		start.Unix(), end.Unix(),
+	).Scan(&first, &last); err != nil {
+		return nil, err
+	}
+	if !first.Valid {
+		return nil, nil
+	}
+	midpoint := first.Int64 + (last.Int64-first.Int64)/2
 	rows, err := ds.db.Query(
 		`SELECT kind, label, healthy, latency_ms, checked_at FROM check_results WHERE kind IN ('HTTP', 'DNS', 'TCP') AND checked_at >= ? AND checked_at <= ? ORDER BY CASE kind WHEN 'HTTP' THEN 1 WHEN 'DNS' THEN 2 ELSE 3 END, label, id`,
 		start.Unix(), end.Unix(),
@@ -182,7 +192,7 @@ func (rep trendReport) GeneratedText() string {
 func trendMessages(period reportPeriod, start, end time.Time, stats []latencyStats) []openRouterMessage {
 	var user strings.Builder
 	fmt.Fprintf(&user, "Period: %s, from %s to %s.\n", period.Label, start.Format(reportTimeLayout), end.Format(reportTimeLayout))
-	user.WriteString("Latency figures are in milliseconds and use healthy checks only. Failed checks are counted separately. First and second half means split the period at its midpoint. A change of 10% or more counts as rising or falling.\n\n")
+	user.WriteString("Latency figures are in milliseconds and use healthy checks only. Failed checks are counted separately. First and second half means split the time span of the recorded checks at its midpoint. A change of 10% or more counts as rising or falling.\n\n")
 	for _, stat := range stats {
 		if !stat.HasHealthy() {
 			fmt.Fprintf(&user, "%s %s: checks=%d failed=%d latency=none (no healthy checks)\n", stat.Kind, stat.Label, stat.Checks, stat.Failed)

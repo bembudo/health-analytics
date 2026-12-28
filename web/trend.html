@@ -21,7 +21,10 @@
     <div class="panel-title">Trend analysis: {{.Trend.Label}}</div>
     <div class="card-body">
       <p class="muted">Covers {{.Trend.Covers}} · Generated {{.Trend.GeneratedText}} · Model {{.Trend.Model}}</p>
-      {{if .Trend.EmailStatus}}<p class="muted">{{.Trend.EmailStatus}}</p>{{end}}
+      <p class="muted">Email: {{if .Trend.EmailStatus}}{{.Trend.EmailStatus}}{{else}}Not emailed{{end}}</p>
+      <form method="post" action="/reports/trends/{{.Trend.ID}}/email">
+        <button class="ghost" type="submit">Email this analysis to my address</button>
+      </form>
     </div>
   </section>
   <section class="panel table-panel">
