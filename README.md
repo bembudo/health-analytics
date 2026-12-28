@@ -52,7 +52,7 @@ Results are printed to stdout with a timestamp, for example `SUCCESS`, `FAILURE`
 
 ## Secret Key
 
-Secrets stored in the database, currently the SMTP password, are encrypted with AES-256-GCM. The key comes from the `HEALTH_ANALYTICS_SECRET_KEY` environment variable. It must be 32 random bytes encoded in base64. The daemon refuses to start without it, and the key is never written to `config.yaml` or the database.
+Secrets stored in the database, currently the SMTP password and the OpenRouter API key, are encrypted with AES-256-GCM. The key comes from the `HEALTH_ANALYTICS_SECRET_KEY` environment variable. It must be 32 random bytes encoded in base64. The daemon refuses to start without it, and the key is never written to `config.yaml` or the database.
 
 ### Generate a Key
 
@@ -110,7 +110,7 @@ export HEALTH_ANALYTICS_SECRET_KEY="paste-your-key-here"
 
 ### Key Rules
 
-- Keep a copy in a password manager. If the key is lost or changed, the saved SMTP password cannot be decrypted. Re-enter it under Settings, then Email setup.
+- Keep a copy in a password manager. If the key is lost or changed, the saved SMTP password and OpenRouter API key cannot be decrypted. Re-enter them under Settings.
 - Turning on two-factor sign-in does not create a key. The key must already be in place, or the daemon will not start.
 - Changing the key has the same effect as losing it.
 
@@ -129,12 +129,13 @@ Check results are stored in a SQLite database, so totals and history survive res
 
 ### Settings
 
-Select **Settings** in the dashboard header to open the settings page. It has four sections:
+Select **Settings** in the dashboard header to open the settings page. It has five sections:
 
 - **Account & password:** change your password. The same password rules apply as at first login.
 - **Email setup:** SMTP server, port, encryption (STARTTLS, SSL/TLS, or none), username, password, and the From address. **Test connection** runs each step (connect, TLS, login, sender) and shows which one fails and how long it took, without sending mail. **Send test email to my address** delivers a real message to your account address. The SMTP password is encrypted in the SQLite database and never shown again.
 - **Two-factor sign-in:** add an email address to your account, then turn on two-factor sign-in. Turning it on emails a six-digit code that you must enter to confirm. After that, each password sign-in emails a new code. Codes expire after 10 minutes, and the code is rejected after five wrong attempts.
-- **Data retention:** how many days of check history to keep. The default is 30. Older check results are deleted every hour and right after you save. Dashboard totals are kept in a separate running count, so they keep growing after old history is deleted.
+- **Data retention:** how many days of check history to keep. The default is 30. Older check results are deleted every hour and right after you save. Dashboard totals are kept in a separate running count, so they keep growing after old history is deleted. The same section sets **Report retention**, which defaults to 365 days and controls how long saved reports and trend analyses are kept.
+- **AI analysis:** your OpenRouter API key and model ID, used by Trend analysis on the Reports page. See [Trend Analysis](#trend-analysis-openrouter).
 
 The settings page also links to the project on GitHub.
 
@@ -160,6 +161,30 @@ dashboard:
 ```
 
 Changes to `dashboard` settings take effect within 5 seconds, like other config changes. Changing `port` moves the dashboard to the new port.
+
+## Reports
+
+Open **Reports** in the dashboard header. The Reports page has three parts:
+
+- **Generate report:** counts total, passed, and failed checks for HTTP, DNS, Certificate, and TCP checks over the last week, month, quarter, or year. The report is saved, emailed to your account address, and can be reviewed later from the saved list.
+- **Trend analysis (AI):** see below.
+- **Saved reports:** every saved report and trend analysis, with its email status.
+
+A period cannot be longer than your data retention (Settings, Data retention, default 30 days). Longer periods are disabled in the menu. Saved reports are deleted after the report retention period (Settings, Data retention, default 365 days).
+
+### Trend Analysis (OpenRouter)
+
+Trend analysis sends latency statistics to an AI model through [OpenRouter](https://openrouter.ai) and saves the written analysis as a report.
+
+1. Create an API key at [openrouter.ai/keys](https://openrouter.ai/keys).
+2. Choose a model ID from [openrouter.ai/models](https://openrouter.ai/models), for example `vendor/model-name`.
+3. Open **Settings**, then **AI analysis**. Paste the key and the model ID, then select **Save AI analysis settings**.
+4. Select **Test OpenRouter connection**. It sends a short test message and reports whether the key and model work.
+5. Open **Reports**, choose a period, and select **Run trend analysis and email it**.
+
+The key is encrypted with `HEALTH_ANALYTICS_SECRET_KEY` before it is stored, the same as the SMTP password, and it is never shown again. Enter it once in Settings. It is not read from `config.yaml`.
+
+Before anything leaves the machine, the daemon summarizes each HTTP, DNS, and TCP endpoint over the period. The summary covers the number of checks and failures, min, median, p95, max, and mean latency, and the change between the first and second half of the period. Raw check rows are not sent. Certificate checks are not included. Your check targets and latency figures do leave the machine for the chosen model, so pick a model you trust with that data.
 
 ## Configuration Reference
 

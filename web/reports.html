@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports · Health Analytics</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+{{template "style"}}
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><a class="brand-link" href="/"><img class="brand-mark" src="/static/favicon.svg" alt="">Health Analytics</a></div>
+  <div class="topbar-actions">
+    <a href="/">Dashboard</a>
+    <a href="/settings">Settings</a>
+    <span>{{.Username}}</span>
+    <form method="post" action="/logout"><button class="ghost" type="submit">Sign out</button></form>
+  </div>
+</header>
+<main class="content">
+  {{if .Error}}<p class="alert">{{.Error}}</p>{{end}}
+  <section class="panel">
+    <div class="panel-title">Generate report</div>
+    <div class="card-body">
+      <p class="muted">Counts total, passed, and failed checks for each type over the chosen period. Periods longer than your data retention ({{.RetentionDays}} days) are unavailable. The report is saved and emailed to {{if .AccountEmail}}{{.AccountEmail}}{{else}}your account address (add one under Settings){{end}}.</p>
+      <form method="post" action="/reports" class="narrow">
+        <label>Period
+          <select name="period">
+            {{range .Options}}<option value="{{.Key}}" {{if .Disabled}}disabled{{end}}>{{.Label}}{{if .Disabled}} (exceeds retention){{end}}</option>{{end}}
+          </select>
+        </label>
+        <button class="primary" type="submit">Generate and email report</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-title">Trend analysis (AI)</div>
+    <div class="card-body">
+      <p class="muted">Analyses ping latency for HTTP, DNS, and TCP checks over the chosen period with your OpenRouter model. Only per-endpoint statistics are sent. Periods longer than your data retention ({{.RetentionDays}} days) are unavailable.</p>
+      {{if .AIConfigured}}
+      <form method="post" action="/reports/trends" class="narrow">
+        <label>Period
+          <select name="period">
+            {{range .Options}}<option value="{{.Key}}" {{if .Disabled}}disabled{{end}}>{{.Label}}{{if .Disabled}} (exceeds retention){{end}}</option>{{end}}
+          </select>
+        </label>
+        <button class="primary" type="submit">Run trend analysis and email it</button>
+      </form>
+      {{else}}
+      <p class="muted">Add your OpenRouter API key and model under <a href="/settings?section=ai">Settings, AI analysis</a> to enable this.</p>
+      {{end}}
+    </div>
+  </section>
+
+  <section class="panel table-panel">
+    <div class="panel-title">Saved trend analyses</div>
+    {{if .Trends}}
+    <table>
+      <thead><tr><th>Generated</th><th>Period</th><th>Covers</th><th>Model</th><th>Email</th><th></th></tr></thead>
+      <tbody>
+      {{range .Trends}}
+        <tr>
+          <td>{{.GeneratedText}}</td>
+          <td>{{.Label}}</td>
+          <td class="muted">{{.Covers}}</td>
+          <td class="muted">{{.Model}}</td>
+          <td class="muted">{{.EmailStatus}}</td>
+          <td><a href="/reports/trends/{{.ID}}">View</a></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p class="empty">No trend analyses yet.</p>
+    {{end}}
+  </section>
+
+  <section class="panel table-panel">
+    <div class="panel-title">Saved reports</div>
+    {{if .Reports}}
+    <table>
+      <thead><tr><th>Generated</th><th>Period</th><th>Covers</th><th>Total</th><th>Failed</th><th>Email</th><th></th></tr></thead>
+      <tbody>
+      {{range .Reports}}
+        <tr>
+          <td>{{.GeneratedText}}</td>
+          <td>{{.Label}}</td>
+          <td class="muted">{{.Covers}}</td>
+          <td>{{.Total}}</td>
+          <td>{{if .Failed}}<span class="bad">{{.Failed}}</span>{{else}}0{{end}}</td>
+          <td class="muted">{{.EmailStatus}}</td>
+          <td><a href="/reports/{{.ID}}">View</a></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p class="empty">No reports yet. Generate one above.</p>
+    {{end}}
+  </section>
+  <p class="footer muted">Reports and trend analyses are kept for {{.ReportRetentionDays}} days. Change this under Settings, Report retention.</p>
+</main>
+<footer class="page-footer">
+  <a href="https://github.com/bembudo/health-analytics" target="_blank" rel="noopener noreferrer">GitHub: bembudo/health-analytics</a>
+</footer>
+</body>
+</html>

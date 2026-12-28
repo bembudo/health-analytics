@@ -51,6 +51,26 @@ CREATE TABLE IF NOT EXISTS challenges (
 	attempts INTEGER NOT NULL DEFAULT 0,
 	expires_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS reports (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	label TEXT NOT NULL,
+	window_start INTEGER NOT NULL,
+	window_end INTEGER NOT NULL,
+	generated_at INTEGER NOT NULL,
+	summary TEXT NOT NULL,
+	email_status TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS trend_reports (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	label TEXT NOT NULL,
+	window_start INTEGER NOT NULL,
+	window_end INTEGER NOT NULL,
+	generated_at INTEGER NOT NULL,
+	model TEXT NOT NULL,
+	stats TEXT NOT NULL,
+	analysis TEXT NOT NULL,
+	email_status TEXT NOT NULL DEFAULT ''
+);
 `
 
 var userColumns = []struct {
@@ -277,19 +297,23 @@ func (ds *dataStore) latestChecks() ([]checkRecord, error) {
 	return records, rows.Err()
 }
 
-func (ds *dataStore) retentionDays() (int, error) {
-	value, found, err := ds.setting(retentionSettingKey)
+func (ds *dataStore) intSetting(key string, fallback int) (int, error) {
+	value, found, err := ds.setting(key)
 	if err != nil {
 		return 0, err
 	}
 	if !found {
-		return defaultRetentionDays, nil
+		return fallback, nil
 	}
-	days, err := strconv.Atoi(value)
+	number, err := strconv.Atoi(value)
 	if err != nil {
-		return 0, fmt.Errorf("stored retention %q is not a number: %w", value, err)
+		return 0, fmt.Errorf("stored %s %q is not a number: %w", key, value, err)
 	}
-	return days, nil
+	return number, nil
+}
+
+func (ds *dataStore) retentionDays() (int, error) {
+	return ds.intSetting(retentionSettingKey, defaultRetentionDays)
 }
 
 func (ds *dataStore) pruneHistory(now time.Time) (int64, error) {
@@ -314,6 +338,12 @@ func runRetention() {
 			log.Printf("WARNING: Failed to delete old check results: %v", err)
 		} else if deleted > 0 {
 			log.Printf("Deleted %d check results older than the retention period", deleted)
+		}
+		deletedReports, err := store.pruneReports(time.Now())
+		if err != nil {
+			log.Printf("WARNING: Failed to delete old reports: %v", err)
+		} else if deletedReports > 0 {
+			log.Printf("Deleted %d reports older than the report retention period", deletedReports)
 		}
 		<-ticker.C
 	}

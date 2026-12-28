@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trend analysis · Health Analytics</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+{{template "style"}}
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><a class="brand-link" href="/"><img class="brand-mark" src="/static/favicon.svg" alt="">Health Analytics</a></div>
+  <div class="topbar-actions">
+    <a href="/reports">Reports</a>
+    <span>{{.Username}}</span>
+    <form method="post" action="/logout"><button class="ghost" type="submit">Sign out</button></form>
+  </div>
+</header>
+<main class="content">
+  <section class="panel">
+    <div class="panel-title">Trend analysis: {{.Trend.Label}}</div>
+    <div class="card-body">
+      <p class="muted">Covers {{.Trend.Covers}} · Generated {{.Trend.GeneratedText}} · Model {{.Trend.Model}}</p>
+      {{if .Trend.EmailStatus}}<p class="muted">{{.Trend.EmailStatus}}</p>{{end}}
+    </div>
+  </section>
+  <section class="panel table-panel">
+    <div class="panel-title">Latency by endpoint (ms, healthy checks)</div>
+    <table>
+      <thead><tr><th>Type</th><th>Endpoint</th><th>Checks</th><th>Failed</th><th>Min</th><th>Median</th><th>P95</th><th>Max</th><th>Mean</th><th>First half</th><th>Second half</th><th>Trend</th></tr></thead>
+      <tbody>
+      {{range .Trend.Stats}}
+        <tr>
+          <td>{{.Kind}}</td>
+          <td>{{.Label}}</td>
+          <td>{{.Checks}}</td>
+          <td>{{if .Failed}}<span class="bad">{{.Failed}}</span>{{else}}0{{end}}</td>
+          {{if .HasHealthy}}
+          <td>{{.Min}}</td>
+          <td>{{.Median}}</td>
+          <td>{{.P95}}</td>
+          <td>{{.Max}}</td>
+          <td>{{printf "%.1f" .Mean}}</td>
+          <td>{{printf "%.1f" .FirstMean}}</td>
+          <td>{{printf "%.1f" .SecondMean}}</td>
+          {{else}}
+          <td colspan="7" class="muted">No healthy checks</td>
+          {{end}}
+          <td>{{if eq .Direction "rising"}}<span class="bad">rising {{printf "%+.1f%%" .ChangePct}}</span>{{else if eq .Direction "falling"}}<span class="ok">falling {{printf "%+.1f%%" .ChangePct}}</span>{{else if eq .Direction "stable"}}stable {{printf "%+.1f%%" .ChangePct}}{{else}}n/a{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </section>
+  <section class="panel" style="margin-top: 16px">
+    <div class="panel-title">AI analysis</div>
+    <pre class="analysis">{{.Trend.Analysis}}</pre>
+  </section>
+  <p class="footer"><a href="/reports">Back to reports</a></p>
+</main>
+<footer class="page-footer">
+  <a href="https://github.com/bembudo/health-analytics" target="_blank" rel="noopener noreferrer">GitHub: bembudo/health-analytics</a>
+</footer>
+</body>
+</html>

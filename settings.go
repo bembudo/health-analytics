@@ -12,16 +12,20 @@ import (
 const settingsRepositoryURL = "https://github.com/bembudo/health-analytics"
 
 type settingsPage struct {
-	Username      string
-	Email         string
-	TwoFactor     bool
-	SMTP          smtpSettings
-	Section       string
-	Notice        string
-	Error         string
-	RepositoryURL string
-	Steps         []smtpStep
-	RetentionDays int
+	Username            string
+	Email               string
+	TwoFactor           bool
+	SMTP                smtpSettings
+	Section             string
+	Notice              string
+	Error               string
+	RepositoryURL       string
+	Steps               []smtpStep
+	RetentionDays       int
+	ReportRetentionDays int
+	OpenRouterKeySaved  bool
+	OpenRouterModel     string
+	OpenRouterSaved     bool
 }
 
 func smtpFromForm(r *http.Request, existing smtpSettings) (smtpSettings, error) {
@@ -55,14 +59,29 @@ func buildSettingsPage(acct account, section string) (settingsPage, error) {
 	if err != nil {
 		return settingsPage{}, err
 	}
+	reportRetention, err := store.intSetting(reportRetentionSettingKey, defaultReportRetentionDays)
+	if err != nil {
+		return settingsPage{}, err
+	}
+	keySaved, err := store.openRouterKeySaved()
+	if err != nil {
+		return settingsPage{}, err
+	}
+	model, err := store.openRouterModel()
+	if err != nil {
+		return settingsPage{}, err
+	}
 	return settingsPage{
-		Username:      acct.username,
-		Email:         acct.email,
-		TwoFactor:     acct.twoFactor,
-		SMTP:          smtp,
-		Section:       section,
-		RepositoryURL: settingsRepositoryURL,
-		RetentionDays: retention,
+		Username:            acct.username,
+		Email:               acct.email,
+		TwoFactor:           acct.twoFactor,
+		SMTP:                smtp,
+		Section:             section,
+		RepositoryURL:       settingsRepositoryURL,
+		RetentionDays:       retention,
+		ReportRetentionDays: reportRetention,
+		OpenRouterKeySaved:  keySaved,
+		OpenRouterModel:     model,
 	}, nil
 }
 
@@ -92,6 +111,10 @@ func handleSettingsForm(w http.ResponseWriter, r *http.Request, acct account) {
 		page.Notice = "Two-factor sign-in updated."
 	case "retention":
 		page.Notice = "Data retention updated."
+	case "report-retention":
+		page.Notice = "Report retention updated."
+	case "openrouter":
+		page.Notice = "AI analysis settings saved."
 	}
 	if section := r.URL.Query().Get("section"); section != "" {
 		page.Section = section
@@ -192,6 +215,23 @@ func handleSettingsRetention(w http.ResponseWriter, r *http.Request, acct accoun
 	http.Redirect(w, r, "/settings?section=retention&saved=retention", http.StatusSeeOther)
 }
 
+func handleSettingsReportRetention(w http.ResponseWriter, r *http.Request, acct account) {
+	days, err := strconv.Atoi(strings.TrimSpace(r.FormValue("days")))
+	if err != nil || days < minRetentionDays || days > maxRetentionDays {
+		renderSettingsError(w, acct, "retention", fmt.Sprintf("Enter a whole number of days from %d to %d for report retention.", minRetentionDays, maxRetentionDays), http.StatusBadRequest)
+		return
+	}
+	if err := store.saveSetting(reportRetentionSettingKey, strconv.Itoa(days)); err != nil {
+		log.Printf("WARNING: Failed to save report retention: %v", err)
+		http.Error(w, "failed to save report retention", http.StatusInternalServerError)
+		return
+	}
+	if _, err := store.pruneReports(time.Now()); err != nil {
+		log.Printf("WARNING: Failed to delete old reports: %v", err)
+	}
+	http.Redirect(w, r, "/settings?section=retention&saved=report-retention", http.StatusSeeOther)
+}
+
 func handleSettingsTwoFactor(w http.ResponseWriter, r *http.Request, acct account) {
 	if r.FormValue("enabled") != "1" {
 		if err := store.setTwoFactor(acct.username, false); err != nil {
@@ -267,4 +307,46 @@ func handleTwoFactorConfirm(w http.ResponseWriter, r *http.Request, acct account
 		return
 	}
 	renderPage(w, "twofactor-confirm.html", twoFactorPage{Username: acct.username, Email: acct.email, Error: "Incorrect code. Try again."}, http.StatusUnauthorized)
+}
+
+func handleSettingsOpenRouter(w http.ResponseWriter, r *http.Request, acct account) {
+	model := strings.TrimSpace(r.FormValue("model"))
+	if model == "" {
+		renderSettingsError(w, acct, "ai", "Enter the OpenRouter model ID, for example vendor/model-name from openrouter.ai/models.", http.StatusBadRequest)
+		return
+	}
+	if key := strings.TrimSpace(r.FormValue("api_key")); key != "" {
+		if err := store.saveOpenRouterKey(key); err != nil {
+			log.Printf("WARNING: Failed to save OpenRouter key: %v", err)
+			http.Error(w, "failed to save OpenRouter key", http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := store.saveSetting(settingOpenRouterModel, model); err != nil {
+		log.Printf("WARNING: Failed to save OpenRouter model: %v", err)
+		http.Error(w, "failed to save OpenRouter model", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/settings?section=ai&saved=openrouter", http.StatusSeeOther)
+}
+
+func handleSettingsOpenRouterTest(w http.ResponseWriter, r *http.Request, acct account) {
+	key, model, err := loadOpenRouterConfig()
+	if err != nil {
+		renderSettingsError(w, acct, "ai", "Save an OpenRouter API key and model before testing.", http.StatusBadRequest)
+		return
+	}
+	if err := testOpenRouterConnection(key, model); err != nil {
+		log.Printf("WARNING: OpenRouter connection test failed: %v", err)
+		renderSettingsError(w, acct, "ai", "OpenRouter connection test failed. "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	page, pageErr := buildSettingsPage(acct, "ai")
+	if pageErr != nil {
+		log.Printf("WARNING: Failed to load settings: %v", pageErr)
+		http.Error(w, "failed to load settings", http.StatusInternalServerError)
+		return
+	}
+	page.Notice = "OpenRouter connection test passed. Model " + model + " replied."
+	renderPage(w, "settings.html", page, http.StatusOK)
 }

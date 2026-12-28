@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report · Health Analytics</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+{{template "style"}}
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><a class="brand-link" href="/"><img class="brand-mark" src="/static/favicon.svg" alt="">Health Analytics</a></div>
+  <div class="topbar-actions">
+    <a href="/reports">Reports</a>
+    <span>{{.Username}}</span>
+    <form method="post" action="/logout"><button class="ghost" type="submit">Sign out</button></form>
+  </div>
+</header>
+<main class="content">
+  <section class="panel">
+    <div class="panel-title">{{.Report.Label}}</div>
+    <div class="card-body">
+      <p class="muted">Covers {{.Report.Covers}} · Generated {{.Report.GeneratedText}}</p>
+      {{if .Report.EmailStatus}}<p class="muted">{{.Report.EmailStatus}}</p>{{end}}
+    </div>
+  </section>
+  <section class="panel table-panel">
+    <div class="panel-title">Checks by type</div>
+    <table>
+      <thead><tr><th>Check type</th><th>Total</th><th>Passed</th><th>Failed</th><th>Failure rate</th></tr></thead>
+      <tbody>
+      {{range .Report.Rows}}
+        <tr>
+          <td>{{.Kind}}</td>
+          <td>{{.Total}}</td>
+          <td class="ok">{{.Passed}}</td>
+          <td>{{if .Failed}}<span class="bad">{{.Failed}}</span>{{else}}0{{end}}</td>
+          <td>{{.FailureRate}}</td>
+        </tr>
+      {{end}}
+        <tr>
+          <td><strong>All</strong></td>
+          <td><strong>{{.Report.Total}}</strong></td>
+          <td class="ok"><strong>{{.Report.Passed}}</strong></td>
+          <td>{{if .Report.Failed}}<span class="bad"><strong>{{.Report.Failed}}</strong></span>{{else}}0{{end}}</td>
+          <td><strong>{{.Report.FailureRate}}</strong></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+  <p class="footer"><a href="/reports">Back to reports</a></p>
+</main>
+<footer class="page-footer">
+  <a href="https://github.com/bembudo/health-analytics" target="_blank" rel="noopener noreferrer">GitHub: bembudo/health-analytics</a>
+</footer>
+</body>
+</html>
