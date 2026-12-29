@@ -15,6 +15,14 @@
   let cardsKey = "";
   let rowsKey = "";
 
+  function formatCount(value) {
+    return Number(value).toLocaleString("en-US");
+  }
+
+  function endpointsText(count) {
+    return formatCount(count) + (count === 1 ? " endpoint monitored" : " endpoints monitored");
+  }
+
   function setText(parent, field, text) {
     const node = parent.querySelector('[data-field="' + field + '"]');
     if (node && node.textContent !== text) node.textContent = text;
@@ -25,10 +33,11 @@
     if (key === cardsKey) return;
     cardsKey = key;
     for (const card of cards) {
-      const totalRow = totals.find((t) => t.kind === card.dataset.kind) || { total: 0, passed: 0, failed: 0 };
-      setText(card, "total", String(totalRow.total));
-      setText(card, "passed", totalRow.passed + " passed");
-      setText(card, "failed", totalRow.failed + " failed");
+      const totalRow = totals.find((t) => t.kind === card.dataset.kind) || { total: 0, passed: 0, failed: 0, configured: 0 };
+      setText(card, "total", formatCount(totalRow.total));
+      setText(card, "passed", formatCount(totalRow.passed) + " passed");
+      setText(card, "failed", formatCount(totalRow.failed) + " failed");
+      setText(card, "configured", endpointsText(totalRow.configured));
       const selected = state.type === card.dataset.kind;
       card.classList.toggle("selected", selected);
       card.setAttribute("aria-pressed", String(selected));

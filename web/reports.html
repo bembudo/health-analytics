@@ -87,8 +87,8 @@
           <td>{{.GeneratedText}}</td>
           <td>{{.Label}}</td>
           <td class="muted">{{.Covers}}</td>
-          <td>{{.Total}}</td>
-          <td>{{if .Failed}}<span class="bad">{{.Failed}}</span>{{else}}0{{end}}</td>
+          <td>{{count .Total}}</td>
+          <td>{{if .Failed}}<span class="bad">{{count .Failed}}</span>{{else}}0{{end}}</td>
           <td class="muted">{{.EmailStatus}}</td>
           <td><a href="/reports/{{.ID}}">View</a></td>
         </tr>

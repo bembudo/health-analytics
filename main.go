@@ -23,6 +23,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to open database: %v", err)
 	}
+	setConfiguredEndpoints(config.Endpoints)
 	go runRetention()
 
 	lastModTime, lastSize, err := statConfig()
@@ -54,6 +55,7 @@ func main() {
 			continue
 		}
 		dashboards.apply(newConfig.Dashboard)
+		setConfiguredEndpoints(newConfig.Endpoints)
 		workers = reconcileWorkers(workers, newConfig.Endpoints)
 		log.Printf("Reloaded %s (%d endpoints)", configPath, len(newConfig.Endpoints))
 	}

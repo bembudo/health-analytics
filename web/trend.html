@@ -37,7 +37,7 @@
           <td>{{.Kind}}</td>
           <td>{{.Label}}</td>
           <td>{{.Checks}}</td>
-          <td>{{if .Failed}}<span class="bad">{{.Failed}}</span>{{else}}0{{end}}</td>
+          <td>{{if .Failed}}<span class="bad">{{count .Failed}}</span>{{else}}0{{end}}</td>
           {{if .HasHealthy}}
           <td>{{.Min}}</td>
           <td>{{.Median}}</td>

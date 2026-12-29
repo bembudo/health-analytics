@@ -120,7 +120,7 @@ export HEALTH_ANALYTICS_SECRET_KEY="paste-your-key-here"
 
 The daemon serves a Grafana-style dashboard. It shows:
 
-- Totals for HTTP, DNS, Certificate, and TCP checks, with passed and failed counts.
+- Totals for HTTP, DNS, Certificate, and TCP checks, with passed and failed counts. Large numbers use thousands separators (for example `46,932`). Each card also shows how many endpoints of that type are in `config.yaml`, and the count updates when you add or remove endpoints.
 - One row per endpoint with its status, ping time in milliseconds (HTTP, DNS, and TCP), a latency trend, days remaining and expiry date (certificate checks), and last check time.
 
 Click a totals card to show only that check type, or click it again to clear. The endpoint table also has filters for type, status, and last checked. The page updates in place on each refresh, without reloading.

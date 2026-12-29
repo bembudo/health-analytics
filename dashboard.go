@@ -19,19 +19,38 @@ import (
 //go:embed web/*.html web/static/*
 var webFiles embed.FS
 
-var pageTemplates = template.Must(template.ParseFS(webFiles, "web/*.html"))
+var pageTemplates = template.Must(template.New("").Funcs(template.FuncMap{"count": formatCount}).ParseFS(webFiles, "web/*.html"))
 
 var dashboardRefreshSeconds atomic.Int64
+
+var configuredEndpoints atomic.Pointer[map[string]int]
 
 var checkKinds = []string{"HTTP", "DNS", "Certificate", "TCP"}
 
 const sparklineSamples = 40
 
 type totalView struct {
-	Kind   string `json:"kind"`
-	Total  int64  `json:"total"`
-	Passed int64  `json:"passed"`
-	Failed int64  `json:"failed"`
+	Kind       string `json:"kind"`
+	Total      int64  `json:"total"`
+	Passed     int64  `json:"passed"`
+	Failed     int64  `json:"failed"`
+	Configured int    `json:"configured"`
+}
+
+func setConfiguredEndpoints(endpoints []EndpointConfig) {
+	counts := map[string]int{}
+	for _, ep := range endpoints {
+		counts[checkKind(ep)]++
+	}
+	configuredEndpoints.Store(&counts)
+}
+
+func configuredCount(kind string) int {
+	counts := configuredEndpoints.Load()
+	if counts == nil {
+		return 0
+	}
+	return (*counts)[kind]
 }
 
 type endpointView struct {
@@ -185,10 +204,11 @@ func buildDashboard(now time.Time) (dashboardData, error) {
 	for _, kind := range checkKinds {
 		total := totals[kind]
 		data.Totals = append(data.Totals, totalView{
-			Kind:   kind,
-			Total:  total.total,
-			Passed: total.passed,
-			Failed: total.total - total.passed,
+			Kind:       kind,
+			Total:      total.total,
+			Passed:     total.passed,
+			Failed:     total.total - total.passed,
+			Configured: configuredCount(kind),
 		})
 	}
 	for _, record := range latest {
