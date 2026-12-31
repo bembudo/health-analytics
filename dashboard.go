@@ -19,7 +19,11 @@ import (
 //go:embed web/*.html web/static/*
 var webFiles embed.FS
 
-var pageTemplates = template.Must(template.New("").Funcs(template.FuncMap{"count": formatCount}).ParseFS(webFiles, "web/*.html"))
+var pageTemplates = template.Must(template.New("").Funcs(template.FuncMap{
+	"count": formatCount,
+	"add":   func(a, b float64) float64 { return a + b },
+	"sub":   func(a, b float64) float64 { return a - b },
+}).ParseFS(webFiles, "web/*.html"))
 
 var dashboardRefreshSeconds atomic.Int64
 
@@ -146,6 +150,7 @@ func dashboardHandler() http.Handler {
 	mux.HandleFunc("GET /reports/trends/{id}", requireSession(handleTrendView))
 	mux.HandleFunc("POST /reports/trends/{id}/email", requireSession(handleTrendEmail))
 	mux.HandleFunc("GET /api/trend-jobs", requireAPISession(handleTrendJobs))
+	mux.HandleFunc("GET /endpoints", requireSession(handleEndpointDetail))
 	mux.HandleFunc("POST /settings/openrouter", requireSession(handleSettingsOpenRouter))
 	mux.HandleFunc("POST /settings/openrouter/test", requireSession(handleSettingsOpenRouterTest))
 	mux.HandleFunc("POST /settings/2fa", requireSession(handleSettingsTwoFactor))

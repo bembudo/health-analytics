@@ -358,6 +358,74 @@ func runRetention() {
 	}
 }
 
+type endpointCheck struct {
+	healthy   bool
+	latencyMs int64
+	checkedAt int64
+}
+
+type endpointSummary struct {
+	Checks int64
+	Failed int64
+	AvgMs  sql.NullFloat64
+	MaxMs  sql.NullInt64
+}
+
+func (ds *dataStore) endpointSummary(kind, label string, since time.Time) (endpointSummary, error) {
+	var summary endpointSummary
+	err := ds.db.QueryRow(
+		`SELECT COUNT(*), COALESCE(SUM(CASE WHEN healthy = 0 THEN 1 ELSE 0 END), 0), AVG(CASE WHEN healthy = 1 THEN latency_ms END), MAX(CASE WHEN healthy = 1 THEN latency_ms END) FROM check_results WHERE kind = ? AND label = ? AND checked_at >= ?`,
+		kind, label, since.Unix(),
+	).Scan(&summary.Checks, &summary.Failed, &summary.AvgMs, &summary.MaxMs)
+	return summary, err
+}
+
+type chartBucket struct {
+	Start int64
+	MinMs int64
+	AvgMs float64
+	MaxMs int64
+}
+
+func (ds *dataStore) endpointBuckets(kind, label string, since time.Time, bucketSeconds int64) ([]chartBucket, error) {
+	rows, err := ds.db.Query(
+		`SELECT (checked_at / ?) * ? AS bucket, MIN(latency_ms), AVG(latency_ms), MAX(latency_ms) FROM check_results WHERE kind = ? AND label = ? AND healthy = 1 AND checked_at >= ? GROUP BY bucket ORDER BY bucket`,
+		bucketSeconds, bucketSeconds, kind, label, since.Unix(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var buckets []chartBucket
+	for rows.Next() {
+		var bucket chartBucket
+		if err := rows.Scan(&bucket.Start, &bucket.MinMs, &bucket.AvgMs, &bucket.MaxMs); err != nil {
+			return nil, err
+		}
+		buckets = append(buckets, bucket)
+	}
+	return buckets, rows.Err()
+}
+
+func (ds *dataStore) endpointChecks(kind, label string, since time.Time, limit, offset int) ([]endpointCheck, error) {
+	rows, err := ds.db.Query(`SELECT healthy, latency_ms, checked_at FROM check_results WHERE kind = ? AND label = ? AND checked_at >= ? ORDER BY checked_at DESC, id DESC LIMIT ? OFFSET ?`, kind, label, since.Unix(), limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var checks []endpointCheck
+	for rows.Next() {
+		var check endpointCheck
+		if err := rows.Scan(&check.healthy, &check.latencyMs, &check.checkedAt); err != nil {
+			return nil, err
+		}
+		checks = append(checks, check)
+	}
+	return checks, rows.Err()
+}
+
 func (ds *dataStore) recentLatencies(kind, label string, limit int) ([]int64, error) {
 	rows, err := ds.db.Query(`SELECT latency_ms FROM (SELECT id, latency_ms FROM check_results WHERE kind = ? AND label = ? ORDER BY id DESC LIMIT ?) ORDER BY id`, kind, label, limit)
 	if err != nil {

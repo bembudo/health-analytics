@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ping history · Health Analytics</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+{{template "style"}}
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><a class="brand-link" href="/"><img class="brand-mark" src="/static/favicon.svg" alt="">Health Analytics</a></div>
+  <div class="topbar-actions">
+    <a href="/">Dashboard</a>
+    <a href="/reports">Reports</a>
+    <span>{{.Username}}</span>
+    <form method="post" action="/logout"><button class="ghost" type="submit">Sign out</button></form>
+  </div>
+</header>
+<main class="content">
+  <section class="panel">
+    <div class="panel-title">{{.Kind}} ping history</div>
+    <div class="card-body">
+      <p class="muted">{{.Endpoint}}</p>
+      <div class="range-tabs">
+        {{range .Ranges}}<a href="{{.Href}}" class="{{if .Selected}}active{{end}}">{{.Label}}</a>{{end}}
+      </div>
+      {{if .Summary}}<p class="muted" style="margin-top: 12px">{{.Summary}}</p>{{end}}
+    </div>
+  </section>
+  {{if .Empty}}
+  <section class="panel"><p class="empty">No checks recorded in this range.</p></section>
+  {{else}}
+  <section class="panel" style="margin-top: 16px">
+    <div class="panel-title">Ping (ms) over time</div>
+    <div class="chart-wrap">
+    <svg class="detail-graph" viewBox="0 0 {{.Chart.Width}} {{.Chart.Height}}" role="img" aria-label="Ping times in milliseconds by time">
+      {{range .Chart.YTicks}}
+      <line x1="{{printf "%.1f" $.Chart.Left}}" x2="{{printf "%.1f" (sub $.Chart.Width $.Chart.Right)}}" y1="{{printf "%.1f" .Y}}" y2="{{printf "%.1f" .Y}}" class="grid"></line>
+      <text x="{{printf "%.1f" (sub $.Chart.Left 8.0)}}" y="{{printf "%.1f" (add .Y 4.0)}}" class="axis-label" text-anchor="end">{{.Label}}</text>
+      {{end}}
+      {{range .Chart.XTicks}}
+      <text x="{{printf "%.1f" .X}}" y="{{printf "%.1f" (add .Y 22.0)}}" class="axis-label" text-anchor="middle">{{.Label}}</text>
+      {{end}}
+      <polyline points="{{.Chart.Polyline}}"></polyline>
+      {{range .Chart.Points}}
+      <circle cx="{{printf "%.1f" .X}}" cy="{{printf "%.1f" .Y}}" r="3"><title>{{.Label}}</title></circle>
+      {{end}}
+    </svg>
+    </div>
+  </section>
+  <section class="panel table-panel" style="margin-top: 16px">
+    <div class="panel-title">Checks, newest first · {{.FirstRow}}–{{.LastRow}} of {{.TotalRows}}</div>
+    <table>
+      <thead><tr><th>Time</th><th>Interval since previous</th><th>Result</th><th>Ping</th></tr></thead>
+      <tbody>
+      {{range .Samples}}
+        <tr>
+          <td>{{.Time}}</td>
+          <td class="muted">{{.Interval}}</td>
+          <td>{{if .Healthy}}<span class="status up">UP</span>{{else}}<span class="status down">DOWN</span>{{end}}</td>
+          <td>{{.Ping}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    <div class="pager">
+      {{if .PrevHref}}<a href="{{.PrevHref}}">← Newer</a>{{else}}<span class="muted">← Newer</span>{{end}}
+      <span class="muted">Page {{.Page}} of {{.PageCount}}</span>
+      {{if .NextHref}}<a href="{{.NextHref}}">Older →</a>{{else}}<span class="muted">Older →</span>{{end}}
+    </div>
+  </section>
+  {{end}}
+  <p class="footer"><a class="back-link" href="/">Back to dashboard</a> · Check history is kept for {{.Retention}} days.</p>
+</main>
+<footer class="page-footer">
+  <a href="https://github.com/bembudo/health-analytics" target="_blank" rel="noopener noreferrer">GitHub: bembudo/health-analytics</a>
+</footer>
+</body>
+</html>

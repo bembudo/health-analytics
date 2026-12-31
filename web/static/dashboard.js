@@ -90,7 +90,14 @@
     tr.appendChild(cell(endpoint.pingMs === null ? "—" : endpoint.pingMs + " ms"));
     const trendTd = document.createElement("td");
     const spark = sparkline(endpoint.latencies);
-    if (spark) trendTd.appendChild(spark);
+    if (spark) {
+      const link = document.createElement("a");
+      link.className = "spark-link";
+      link.href = "/endpoints?kind=" + encodeURIComponent(endpoint.kind) + "&label=" + encodeURIComponent(endpoint.label);
+      link.title = "View ping history";
+      link.appendChild(spark);
+      trendTd.appendChild(link);
+    }
     tr.appendChild(trendTd);
     let daysText = "—";
     if (endpoint.daysLeft !== null) daysText = endpoint.expired ? "expired" : String(endpoint.daysLeft);
