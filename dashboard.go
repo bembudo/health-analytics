@@ -79,8 +79,12 @@ type dashboardData struct {
 }
 
 type dashboardPage struct {
-	Username       string
-	RefreshSeconds int64
+	Username        string
+	RefreshSeconds  int64
+	Version         string
+	UpdateAvailable bool
+	UpdateVersion   string
+	UpdateURL       string
 }
 
 type dashboardRunner struct {
@@ -162,7 +166,15 @@ func dashboardHandler() http.Handler {
 }
 
 func handleDashboard(w http.ResponseWriter, _ *http.Request, acct account) {
-	renderPage(w, "dashboard.html", dashboardPage{Username: acct.username, RefreshSeconds: dashboardRefreshSeconds.Load()}, http.StatusOK)
+	latest, latestURL, available := latestReleaseStatus()
+	renderPage(w, "dashboard.html", dashboardPage{
+		Username:        acct.username,
+		RefreshSeconds:  dashboardRefreshSeconds.Load(),
+		Version:         version,
+		UpdateAvailable: available,
+		UpdateVersion:   latest,
+		UpdateURL:       latestURL,
+	}, http.StatusOK)
 }
 
 func handleDashboardData(w http.ResponseWriter, _ *http.Request, _ account) {

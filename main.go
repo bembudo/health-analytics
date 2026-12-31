@@ -28,6 +28,7 @@ func main() {
 		log.Fatalf("Failed to update trend jobs: %v", err)
 	}
 	go runRetention()
+	go runUpdateChecks()
 
 	lastModTime, lastSize, err := statConfig()
 	if err != nil {

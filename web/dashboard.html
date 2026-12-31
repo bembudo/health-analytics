@@ -11,6 +11,8 @@
 <header class="topbar">
   <div class="brand"><img class="brand-mark" src="/static/favicon.svg" alt="">Health Analytics</div>
   <div class="topbar-actions">
+    <span class="pill">Version {{.Version}}</span>
+    {{if .UpdateAvailable}}<a class="button-link update-link" href="{{.UpdateURL}}" target="_blank" rel="noopener noreferrer">Update available: {{.UpdateVersion}}</a>{{end}}
     <span class="pill">Refresh every {{.RefreshSeconds}}s</span>
     <a class="button-link" href="/reports">Reports</a>
     <a class="button-link" href="/settings">Settings</a>

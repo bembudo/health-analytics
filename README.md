@@ -166,6 +166,10 @@ Changes to `dashboard` settings take effect within 5 seconds, like other config 
 
 On the dashboard, the Trend column shows a sparkline for each HTTP, DNS, and TCP endpoint. Click the sparkline to open that endpoint's ping history. It shows a line graph with milliseconds on the vertical axis and clock times on the horizontal axis. Each check is plotted at the time it ran, and hovering over a point shows its time and ping. It also shows a table of each check with its time, the interval since the previous check, its result, and its ping. Use the tabs to choose the last hour, 6 hours, 24 hours, or 7 days. The summary and graph use every check in the range. The graph shows the average ping for each time slice, one minute for the last hour or 6 hours, 5 minutes for 24 hours, and one hour for 7 days, and hovering shows the minimum and maximum for that slice. The table lists 50 checks per page, newest first, with Newer and Older links to move through the range. Failed checks appear as DOWN with no ping. Certificate checks do not have ping times and are not shown here.
 
+## Update Check
+
+Health Analytics checks the latest GitHub release every 6 hours. When a newer version than the one running is available, the dashboard header shows an **Update available** link to the release page. The header shows the running version. Builds made from source report `dev` and are not compared.
+
 ## Reports
 
 ![Health Analytics reports page](docs/health-analytics-reports.jpg)
