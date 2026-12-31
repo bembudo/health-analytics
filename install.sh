@@ -97,10 +97,21 @@ RestartSec=5s
 WantedBy=multi-user.target
 EOF
 
+key_in_file() {
+    $SUDO grep -qsE 'HEALTH_ANALYTICS_SECRET_KEY=[^"[:space:]]' "$1" && ! $SUDO grep -qs 'paste-your-key-here' "$1"
+}
+
+key_configured() {
+    if key_in_file "$ENV_FILE" && $SUDO grep -qs "^EnvironmentFile=$ENV_FILE" "$DROP_IN_FILE"; then
+        return 0
+    fi
+    key_in_file "$DROP_IN_FILE"
+}
+
 # 6. Enable and Start Service (if systemd is available)
 if command -v systemctl >/dev/null 2>&1 && systemctl list-units --type=target --all | grep -q basic.target; then
     $SUDO systemctl daemon-reload
-    if $SUDO grep -qs '^HEALTH_ANALYTICS_SECRET_KEY=.' "$ENV_FILE" && ! $SUDO grep -qs 'paste-your-key-here' "$ENV_FILE" && $SUDO grep -qs "^EnvironmentFile=$ENV_FILE" "$DROP_IN_FILE"; then
+    if key_configured; then
         echo "Enabling and starting systemd service..."
         $SUDO systemctl enable "$SERVICE_NAME"
         $SUDO systemctl restart "$SERVICE_NAME"
@@ -108,7 +119,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-units --type=target --
         echo "Check service status with: sudo systemctl status $SERVICE_NAME"
     else
         echo "=== Installation Complete (Service Not Started) ==="
-        echo "Warning: HEALTH_ANALYTICS_SECRET_KEY is not configured in $ENV_FILE with the systemd drop-in $DROP_IN_FILE."
+        echo "Warning: HEALTH_ANALYTICS_SECRET_KEY is not configured in $ENV_FILE or $DROP_IN_FILE."
         echo "The daemon exits without this key. Follow the Secret Key steps in the README, then run:"
         echo "  sudo systemctl enable --now $SERVICE_NAME"
     fi
