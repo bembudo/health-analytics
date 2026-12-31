@@ -27,7 +27,7 @@ Run the following command from your terminal:
 curl -sSL "https://raw.githubusercontent.com/bembudo/health-analytics/main/install.sh" | bash
 ```
 
-The installation script downloads and installs the appropriate Health Analytics binary for your system.
+The installation script downloads and installs the appropriate Health Analytics binary for your system. It installs to `/opt/health-analytics` by default, or to the directory of an existing install. Set `INSTALL_DIR` to choose another location. The service starts only when `HEALTH_ANALYTICS_SECRET_KEY` is configured, so follow the [Secret Key](#secret-key) steps first if this is a new install.
 
 Once installed, refer to the [Configuration](#configuration) section to configure your monitors.
 
