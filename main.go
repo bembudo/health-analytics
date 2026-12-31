@@ -24,6 +24,9 @@ func main() {
 		log.Fatalf("Failed to open database: %v", err)
 	}
 	setConfiguredEndpoints(config.Endpoints)
+	if err := store.failInterruptedTrendJobs(time.Now()); err != nil {
+		log.Fatalf("Failed to update trend jobs: %v", err)
+	}
 	go runRetention()
 
 	lastModTime, lastSize, err := statConfig()

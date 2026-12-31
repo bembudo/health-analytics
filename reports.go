@@ -224,8 +224,14 @@ func (ds *dataStore) pruneReports(now time.Time) (int64, error) {
 	}
 	cutoff := now.AddDate(0, 0, -days).Unix()
 	var deleted int64
-	for _, table := range []string{"reports", "trend_reports"} {
-		result, err := ds.db.Exec(`DELETE FROM `+table+` WHERE generated_at < ?`, cutoff)
+	statements := []string{
+		`DELETE FROM trend_jobs WHERE report_id IN (SELECT id FROM trend_reports WHERE generated_at < ?)`,
+		`DELETE FROM trend_jobs WHERE status = 'failed' AND finished_at < ?`,
+		`DELETE FROM reports WHERE generated_at < ?`,
+		`DELETE FROM trend_reports WHERE generated_at < ?`,
+	}
+	for _, statement := range statements {
+		result, err := ds.db.Exec(statement, cutoff)
 		if err != nil {
 			return deleted, err
 		}

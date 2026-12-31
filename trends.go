@@ -207,15 +207,19 @@ func trendMessages(period reportPeriod, start, end time.Time, stats []latencySta
 	}
 }
 
-func generateTrend(period reportPeriod, now time.Time) (trendReport, error) {
+func checkTrendPeriod(period reportPeriod) (string, string, error) {
 	retention, err := store.retentionDays()
 	if err != nil {
-		return trendReport{}, err
+		return "", "", err
 	}
 	if period.Days > retention {
-		return trendReport{}, errPeriodExceedsRetention
+		return "", "", errPeriodExceedsRetention
 	}
-	key, model, err := loadOpenRouterConfig()
+	return loadOpenRouterConfig()
+}
+
+func generateTrend(period reportPeriod, now time.Time) (trendReport, error) {
+	key, model, err := checkTrendPeriod(period)
 	if err != nil {
 		return trendReport{}, err
 	}
@@ -312,4 +316,93 @@ func trendEmailBody(rep trendReport) string {
 	body.WriteString(rep.Analysis)
 	body.WriteString("\n\nOpen the Trend analysis in Health Analytics for the latency figures behind it.\n")
 	return body.String()
+}
+
+type trendJob struct {
+	ID       int64     `json:"id"`
+	Label    string    `json:"label"`
+	Started  time.Time `json:"started"`
+	Finished time.Time `json:"finished"`
+	Status   string    `json:"status"`
+	ReportID int64     `json:"reportId"`
+	Message  string    `json:"message"`
+}
+
+func (job trendJob) Running() bool {
+	return job.Status == "running"
+}
+
+func (job trendJob) StartedText() string {
+	return job.Started.Format(reportTimeLayout)
+}
+
+func (job trendJob) FinishedText() string {
+	if job.Finished.IsZero() {
+		return ""
+	}
+	return job.Finished.Format(reportTimeLayout)
+}
+
+func (ds *dataStore) createTrendJob(label string, now time.Time) (int64, error) {
+	result, err := ds.db.Exec(`INSERT INTO trend_jobs (label, started_at, status) VALUES (?, ?, 'running')`, label, now.Unix())
+	if err != nil {
+		return 0, err
+	}
+	return result.LastInsertId()
+}
+
+func (ds *dataStore) finishTrendJob(id int64, reportID int64, message string, now time.Time) error {
+	status := "done"
+	if message != "" {
+		status = "failed"
+	}
+	_, err := ds.db.Exec(`UPDATE trend_jobs SET status = ?, finished_at = ?, report_id = ?, message = ? WHERE id = ?`, status, now.Unix(), reportID, message, id)
+	return err
+}
+
+func (ds *dataStore) failInterruptedTrendJobs(now time.Time) error {
+	_, err := ds.db.Exec(`UPDATE trend_jobs SET status = 'failed', finished_at = ?, message = 'Interrupted by a daemon restart. Run the analysis again.' WHERE status = 'running'`, now.Unix())
+	return err
+}
+
+func (ds *dataStore) listTrendJobs(limit int) ([]trendJob, error) {
+	rows, err := ds.db.Query(`SELECT id, label, started_at, finished_at, status, report_id, message FROM trend_jobs WHERE status IN ('running', 'failed') ORDER BY id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	jobs := []trendJob{}
+	for rows.Next() {
+		job, err := scanTrendJob(rows.Scan)
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, job)
+	}
+	return jobs, rows.Err()
+}
+
+func scanTrendJob(scan func(dest ...any) error) (trendJob, error) {
+	var job trendJob
+	var started, finished int64
+	if err := scan(&job.ID, &job.Label, &started, &finished, &job.Status, &job.ReportID, &job.Message); err != nil {
+		return trendJob{}, err
+	}
+	job.Started = time.Unix(started, 0)
+	if finished > 0 {
+		job.Finished = time.Unix(finished, 0)
+	}
+	return job, nil
+}
+
+func (ds *dataStore) loadTrendJob(id int64) (trendJob, bool, error) {
+	job, err := scanTrendJob(ds.db.QueryRow(`SELECT id, label, started_at, finished_at, status, report_id, message FROM trend_jobs WHERE id = ?`, id).Scan)
+	if errors.Is(err, sql.ErrNoRows) {
+		return trendJob{}, false, nil
+	}
+	if err != nil {
+		return trendJob{}, false, err
+	}
+	return job, true, nil
 }

@@ -16,6 +16,13 @@ type reportOption struct {
 	Disabled bool
 }
 
+type reportNotice struct {
+	Started bool
+	Text    string
+	Link    string
+	Failed  bool
+}
+
 type reportsPage struct {
 	Username            string
 	Options             []reportOption
@@ -25,6 +32,8 @@ type reportsPage struct {
 	Reports             []report
 	AIConfigured        bool
 	Trends              []trendReport
+	Jobs                []trendJob
+	Notice              reportNotice
 	Error               string
 }
 
@@ -47,6 +56,10 @@ func reportOptions(retention int) []reportOption {
 }
 
 func renderReportsPage(w http.ResponseWriter, acct account, message string, status int) {
+	renderReportsPageWith(w, acct, message, status, reportNotice{})
+}
+
+func renderReportsPageWith(w http.ResponseWriter, acct account, message string, status int, notice reportNotice) {
 	retention, err := store.retentionDays()
 	if err != nil {
 		log.Printf("WARNING: Failed to load retention: %v", err)
@@ -71,6 +84,12 @@ func renderReportsPage(w http.ResponseWriter, acct account, message string, stat
 		http.Error(w, "failed to load reports", http.StatusInternalServerError)
 		return
 	}
+	jobs, err := store.listTrendJobs(reportListLimit)
+	if err != nil {
+		log.Printf("WARNING: Failed to load trend jobs: %v", err)
+		http.Error(w, "failed to load reports", http.StatusInternalServerError)
+		return
+	}
 	keySaved, err := store.openRouterKeySaved()
 	if err != nil {
 		log.Printf("WARNING: Failed to load OpenRouter settings: %v", err)
@@ -92,12 +111,33 @@ func renderReportsPage(w http.ResponseWriter, acct account, message string, stat
 		Reports:             reports,
 		AIConfigured:        keySaved && model != "",
 		Trends:              trends,
+		Jobs:                jobs,
+		Notice:              notice,
 		Error:               message,
 	}, status)
 }
 
-func handleReportsForm(w http.ResponseWriter, _ *http.Request, acct account) {
-	renderReportsPage(w, acct, "", http.StatusOK)
+func finishedTrendNotice(id int64) reportNotice {
+	job, found, err := store.loadTrendJob(id)
+	if err != nil {
+		log.Printf("WARNING: Failed to load trend job %d: %v", id, err)
+		return reportNotice{}
+	}
+	if !found {
+		return reportNotice{}
+	}
+	if job.Status == "done" {
+		return reportNotice{Text: "Trend analysis for " + job.Label + " is ready.", Link: fmt.Sprintf("/reports/trends/%d", job.ReportID)}
+	}
+	return reportNotice{Text: "Trend analysis failed. " + job.Message, Failed: true}
+}
+
+func handleReportsForm(w http.ResponseWriter, r *http.Request, acct account) {
+	notice := reportNotice{Started: r.URL.Query().Get("started") == "trend"}
+	if id, err := strconv.ParseInt(r.URL.Query().Get("finished"), 10, 64); err == nil {
+		notice = finishedTrendNotice(id)
+	}
+	renderReportsPageWith(w, acct, "", http.StatusOK, notice)
 }
 
 func handleReportGenerate(w http.ResponseWriter, r *http.Request, acct account) {

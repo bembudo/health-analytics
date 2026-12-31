@@ -53,6 +53,28 @@
     </div>
   </section>
 
+  {{if .Notice.Started}}<p class="notice ok-notice">Trend analysis started. It runs in the background and can take several minutes as history grows. This page shows when it is ready.</p>{{end}}
+  {{if .Notice.Text}}<p class="notice {{if .Notice.Failed}}alert{{else}}ok-notice{{end}}">{{.Notice.Text}}{{if .Notice.Link}} <a href="{{.Notice.Link}}">View</a>{{end}}</p>{{end}}
+  {{if .Jobs}}
+  <section class="panel table-panel" id="trend-jobs" data-running="{{range .Jobs}}{{if .Running}}{{.ID}} {{end}}{{end}}">
+    <div class="panel-title">Trend analysis in progress or failed</div>
+    <table>
+      <thead><tr><th>Started</th><th>Period</th><th>Status</th><th>Finished</th><th></th></tr></thead>
+      <tbody>
+      {{range .Jobs}}
+        <tr>
+          <td>{{.StartedText}}</td>
+          <td>{{.Label}}</td>
+          <td>{{if .Running}}<span class="pill">Running…</span>{{else}}<span class="bad">Failed</span>{{end}}</td>
+          <td class="muted">{{.FinishedText}}</td>
+          <td>{{if not .Running}}<span class="muted">{{.Message}}</span>{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </section>
+  {{end}}
+
   <section class="panel table-panel">
     <div class="panel-title">Saved trend analyses</div>
     {{if .Trends}}
@@ -99,6 +121,31 @@
     <p class="empty">No reports yet. Generate one above.</p>
     {{end}}
   </section>
+  <script>
+  (function () {
+    const table = document.getElementById("trend-jobs");
+    if (!table) return;
+    const running = (table.dataset.running || "").split(" ").filter(Boolean);
+    if (running.length === 0) return;
+    async function poll() {
+      try {
+        const response = await fetch("/api/trend-jobs", { credentials: "same-origin", cache: "no-store" });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const jobs = (await response.json()) || [];
+        const active = new Set(jobs.filter((job) => job.status === "running").map((job) => String(job.id)));
+        const finished = running.find((id) => !active.has(id));
+        if (finished) {
+          window.location.replace("/reports?finished=" + finished);
+          return;
+        }
+        setTimeout(poll, 5000);
+      } catch (err) {
+        setTimeout(poll, 10000);
+      }
+    }
+    setTimeout(poll, 5000);
+  })();
+  </script>
   <p class="footer muted">Reports and trend analyses are kept for {{.ReportRetentionDays}} days. Change this under Settings, Report retention.</p>
 </main>
 <footer class="page-footer">

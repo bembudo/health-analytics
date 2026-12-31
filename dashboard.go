@@ -145,6 +145,7 @@ func dashboardHandler() http.Handler {
 	mux.HandleFunc("POST /reports/trends", requireSession(handleTrendGenerate))
 	mux.HandleFunc("GET /reports/trends/{id}", requireSession(handleTrendView))
 	mux.HandleFunc("POST /reports/trends/{id}/email", requireSession(handleTrendEmail))
+	mux.HandleFunc("GET /api/trend-jobs", requireAPISession(handleTrendJobs))
 	mux.HandleFunc("POST /settings/openrouter", requireSession(handleSettingsOpenRouter))
 	mux.HandleFunc("POST /settings/openrouter/test", requireSession(handleSettingsOpenRouterTest))
 	mux.HandleFunc("POST /settings/2fa", requireSession(handleSettingsTwoFactor))

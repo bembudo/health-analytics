@@ -184,7 +184,7 @@ Trend analysis sends latency statistics to an AI model through [OpenRouter](http
 2. Choose a model ID from [openrouter.ai/models](https://openrouter.ai/models). The default is `deepseek/deepseek-v4.1-flash-1017`, which is pre-filled. Change it if you prefer another model.
 3. Open **Settings**, then **AI analysis**. Paste the key, check the model ID, then select **Save AI analysis settings**.
 4. Select **Test OpenRouter connection**. It sends a short test message and reports whether the key and model work.
-5. Open **Reports**, choose a period, and select **Run trend analysis**. The analysis is saved and not emailed.
+5. Open **Reports**, choose a period, and select **Run trend analysis**. The analysis runs in the background. The Reports page lists it under **Trend analysis in progress or failed** while it runs, or if it fails, with the reason. When a run finishes, the page shows a notice with a link to the result. A finished analysis appears under **Saved trend analyses** and is not listed as a job. Longer periods take longer because the AI has more data to read. The analysis is saved and not emailed.
 6. To email it, open the saved analysis under **Saved trend analyses** and select **Email this analysis to my address**. You can email the same analysis more than once. Only the latest email status is kept.
 
 ![Latency statistics by endpoint in a trend analysis](docs/Health-analytics-trend-analysis-statistic-view.jpg)

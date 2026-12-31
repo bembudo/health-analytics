@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -14,13 +15,28 @@ type trendPage struct {
 	Trend    trendReport
 }
 
+func runTrendJob(jobID int64, period reportPeriod) {
+	rep, err := generateTrend(period, time.Now())
+	message := ""
+	var reportID int64
+	if err != nil {
+		log.Printf("WARNING: Trend analysis %d failed: %v", jobID, err)
+		message = err.Error()
+	} else {
+		reportID = rep.ID
+	}
+	if err := store.finishTrendJob(jobID, reportID, message, time.Now()); err != nil {
+		log.Printf("WARNING: Failed to save trend job %d: %v", jobID, err)
+	}
+}
+
 func handleTrendGenerate(w http.ResponseWriter, r *http.Request, acct account) {
 	period, found := reportPeriodFor(r.FormValue("period"))
 	if !found {
 		renderReportsPage(w, acct, "Choose a period for the trend analysis.", http.StatusBadRequest)
 		return
 	}
-	rep, err := generateTrend(period, time.Now())
+	_, _, err := checkTrendPeriod(period)
 	if errors.Is(err, errPeriodExceedsRetention) {
 		renderReportsPage(w, acct, "That period is longer than your data retention. Choose a shorter period, or raise Data retention under Settings.", http.StatusBadRequest)
 		return
@@ -29,16 +45,33 @@ func handleTrendGenerate(w http.ResponseWriter, r *http.Request, acct account) {
 		renderReportsPage(w, acct, "Add your OpenRouter API key and model under Settings, AI analysis first.", http.StatusBadRequest)
 		return
 	}
-	if errors.Is(err, errNoTrendData) {
-		renderReportsPage(w, acct, "There are no HTTP, DNS, or TCP checks in that period yet.", http.StatusBadRequest)
-		return
-	}
 	if err != nil {
-		log.Printf("WARNING: Failed to generate trend analysis: %v", err)
-		renderReportsPage(w, acct, "Trend analysis failed. "+err.Error(), http.StatusBadGateway)
+		log.Printf("WARNING: Failed to check trend settings: %v", err)
+		http.Error(w, "failed to start trend analysis", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, fmt.Sprintf("/reports/trends/%d", rep.ID), http.StatusSeeOther)
+	jobID, err := store.createTrendJob(period.Label, time.Now())
+	if err != nil {
+		log.Printf("WARNING: Failed to create trend job: %v", err)
+		http.Error(w, "failed to start trend analysis", http.StatusInternalServerError)
+		return
+	}
+	go runTrendJob(jobID, period)
+	http.Redirect(w, r, "/reports?started=trend", http.StatusSeeOther)
+}
+
+func handleTrendJobs(w http.ResponseWriter, _ *http.Request, _ account) {
+	jobs, err := store.listTrendJobs(reportListLimit)
+	if err != nil {
+		log.Printf("WARNING: Failed to load trend jobs: %v", err)
+		http.Error(w, "failed to load trend jobs", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(jobs); err != nil {
+		log.Printf("WARNING: Failed to encode trend jobs: %v", err)
+	}
 }
 
 func handleTrendEmail(w http.ResponseWriter, r *http.Request, acct account) {
