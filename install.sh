@@ -108,8 +108,60 @@ key_configured() {
     key_in_file "$DROP_IN_FILE"
 }
 
+link_env_file() {
+    $SUDO mkdir -p "$(dirname "$DROP_IN_FILE")"
+    if [ -f "$DROP_IN_FILE" ]; then
+        $SUDO cp -f "$DROP_IN_FILE" "${DROP_IN_FILE}.bak"
+        echo "Backed up existing drop-in to ${DROP_IN_FILE}.bak"
+    fi
+    printf '[Service]\nEnvironmentFile=%s\n' "$ENV_FILE" | $SUDO tee "$DROP_IN_FILE" > /dev/null
+}
+
+ensure_secret_key() {
+    if key_configured; then
+        return 0
+    fi
+    if key_in_file "$ENV_FILE"; then
+        echo "Existing key found in $ENV_FILE. Linking it to the service."
+        link_env_file
+        return 0
+    fi
+
+    local database_name database_path key
+    database_name=$(sed -n 's/^database:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}.*/\1/p' "${INSTALL_DIR}/config.yaml" 2>/dev/null | head -1)
+    case "$database_name" in
+        /*) database_path="$database_name" ;;
+        "") database_path="${INSTALL_DIR}/health-analytics.db" ;;
+        *) database_path="${INSTALL_DIR}/${database_name}" ;;
+    esac
+    if [ -f "$database_path" ]; then
+        echo "Error: $database_path already exists but no secret key is configured." >&2
+        echo "A new key cannot read the SMTP password and OpenRouter key saved in that database." >&2
+        echo "Restore the original key in $ENV_FILE, or move the database aside to start fresh." >&2
+        return 1
+    fi
+
+    if ! command -v openssl >/dev/null 2>&1; then
+        echo "Error: openssl is required to generate the secret key. Install it (for example: sudo apt install openssl) and rerun this script." >&2
+        return 1
+    fi
+
+    key=$(openssl rand -base64 32)
+    (umask 077; printf 'HEALTH_ANALYTICS_SECRET_KEY=%s\n' "$key" | $SUDO tee "$ENV_FILE" > /dev/null)
+    $SUDO chmod 600 "$ENV_FILE"
+    link_env_file
+
+    echo "Generated a new secret key and saved it to $ENV_FILE (readable by root only)."
+    echo ""
+    echo "Save this key somewhere safe outside this server, such as a password manager:"
+    echo "  $key"
+    echo "If it is lost, the encrypted SMTP password and OpenRouter key cannot be recovered and must be entered again."
+    echo ""
+}
+
 # 6. Enable and Start Service (if systemd is available)
 if command -v systemctl >/dev/null 2>&1 && systemctl list-units --type=target --all | grep -q basic.target; then
+    ensure_secret_key
     $SUDO systemctl daemon-reload
     if key_configured; then
         echo "Enabling and starting systemd service..."
@@ -120,7 +172,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-units --type=target --
     else
         echo "=== Installation Complete (Service Not Started) ==="
         echo "Warning: HEALTH_ANALYTICS_SECRET_KEY is not configured in $ENV_FILE or $DROP_IN_FILE."
-        echo "The daemon exits without this key. Follow the Secret Key steps in the README, then run:"
+        echo "The daemon exits without this key. Resolve the message above, then run:"
         echo "  sudo systemctl enable --now $SERVICE_NAME"
     fi
 else
