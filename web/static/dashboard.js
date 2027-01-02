@@ -1,6 +1,8 @@
 (function () {
   const refreshSeconds = Number(document.body.dataset.refreshSeconds) || 10;
-  const state = { type: "all", status: "all", seen: "any" };
+  const FILTER_STORAGE_KEY = "health-analytics.dashboard-filters";
+  const defaultState = { type: "all", status: "all", seen: "any" };
+  const state = loadFilterState();
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const typeFilter = document.getElementById("type-filter");
@@ -14,6 +16,36 @@
   let lastData = null;
   let cardsKey = "";
   let rowsKey = "";
+
+  function allowedValue(value, options, fallback) {
+    return options.includes(value) ? value : fallback;
+  }
+
+  function loadFilterState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FILTER_STORAGE_KEY) || "{}");
+      return {
+        type: allowedValue(saved.type, ["all", "HTTP", "DNS", "Certificate", "TCP"], defaultState.type),
+        status: allowedValue(saved.status, ["all", "up", "down"], defaultState.status),
+        seen: allowedValue(saved.seen, ["any", "300", "3600", "86400", "older"], defaultState.seen),
+      };
+    } catch (error) {
+      return { ...defaultState };
+    }
+  }
+
+  function saveFilterState() {
+    try {
+      localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state));
+    } catch (error) {
+    }
+  }
+
+  function syncFilterControls() {
+    typeFilter.value = state.type;
+    statusFilter.value = state.status;
+    seenFilter.value = state.seen;
+  }
 
   function formatCount(value) {
     return Number(value).toLocaleString("en-US");
@@ -42,7 +74,6 @@
       card.classList.toggle("selected", selected);
       card.setAttribute("aria-pressed", String(selected));
     }
-    typeFilter.value = state.type;
   }
 
   function sparkline(values) {
@@ -132,10 +163,12 @@
   }
 
   function applyView() {
+    saveFilterState();
+    syncFilterControls();
+    clearButton.hidden = !filtersActive();
     if (!lastData) return;
     renderCards(lastData.totals);
     renderRows(lastData);
-    clearButton.hidden = !filtersActive();
   }
 
   function render(data) {
@@ -168,10 +201,10 @@
   statusFilter.addEventListener("change", () => { state.status = statusFilter.value; applyView(); });
   seenFilter.addEventListener("change", () => { state.seen = seenFilter.value; applyView(); });
   clearButton.addEventListener("click", () => {
-    state.type = "all"; state.status = "all"; state.seen = "any";
-    typeFilter.value = "all"; statusFilter.value = "all"; seenFilter.value = "any";
+    Object.assign(state, defaultState);
     applyView();
   });
 
+  applyView();
   refresh();
 })();
